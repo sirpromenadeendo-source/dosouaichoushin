@@ -6,7 +6,7 @@
   "start_url": "./",
   "scope": "./",
   "id": "./",
-  "display": "standalone",
+  "display": "fullscreen",
   "orientation": "any",
   "background_color": "#f4f4f4",
   "theme_color": "#2c5f8a",
@@ -29,5 +29,9 @@
       "type": "image/png",
       "purpose": "maskable"
     }
+  ],
+  "display_override": [
+    "fullscreen",
+    "standalone"
   ]
 }

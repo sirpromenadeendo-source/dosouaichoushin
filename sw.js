@@ -2,7 +2,7 @@
 //   アプリ本体を端末に保存し、電波のない現場でも起動できるようにする。
 //   更新：まず保存済みの版ですぐ起動し、裏で新しい版を取得して次回の起動から使う。
 //   入力データ（記録・写真・朱書き）は IndexedDB にあり、ここでは扱わない。
-const CACHE = 'dosodaicho-v3.40';
+const CACHE = 'dosodaicho-v3.41';
 const FILES = ['./', './index.html', './manifest.webmanifest',
   './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png'];
 
