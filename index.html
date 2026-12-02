@@ -198,7 +198,7 @@ table.vc-grid td{border:1px solid #d5dee7;padding:0;text-align:center;vertical-a
 .vc-cell.sel{outline:3px solid #e67e22;outline-offset:-3px}
 .vc-empty{background:repeating-linear-gradient(45deg,#f4f4f4,#f4f4f4 4px,#eaeaea 4px,#eaeaea 8px)}
 /* ===== 新入力UI（3分割：写真／項目／ワークスペース） ===== */
-#panel-input.active{display:flex;flex-direction:column;height:calc(100dvh - 96px);padding:0;overflow:hidden;--pb-row-h:20dvh;--fields-h:28dvh}
+#panel-input.active{display:flex;flex-direction:column;height:calc(100dvh - 96px);padding:0;overflow:hidden;--pb-row-h:26dvh;--fields-h:28dvh}
 .photo-band{flex:0 0 auto;min-height:0;max-height:70%;overflow:auto;background:#eef3f8;padding:8px 10px;display:flex;flex-direction:column;gap:8px}
 .fields-band{flex:0 0 auto;height:var(--fields-h);min-height:0;overflow:auto;background:#fff;padding:8px 10px}
 .band-divider{flex:0 0 14px;background:#d5dee7;cursor:row-resize;display:flex;align-items:center;justify-content:center;touch-action:none;user-select:none}
@@ -318,7 +318,7 @@ textarea.ws-text{min-height:110px;resize:vertical}
 <body>
 
 <header>
-  <h1>🏺 土層台帳 <span style="font-size:12px;font-weight:400;color:#aad;letter-spacing:.02em">ver.3.30</span></h1>
+  <h1>🏺 土層台帳 <span style="font-size:12px;font-weight:400;color:#aad;letter-spacing:.02em">ver.3.40</span></h1>
   <div id="autoSaveStatus" style="font-size:11px;color:#aad">自動保存：未保存</div>
 </header>
 
@@ -395,6 +395,7 @@ textarea.ws-text{min-height:110px;resize:vertical}
 
   <!-- ① 断面朱書き（写真はここに集約） -->
   <div class="photo-band" id="ws-photo"></div>
+  <div class="band-divider" data-band="photo"></div>
 
   <!-- ② 項目バンド -->
   <div class="fields-band" id="ws-fields">
@@ -1950,14 +1951,14 @@ function ifCurrentCode(){ // 写真の保存キー（遺構コード＋付帯施
   const f=(_d('futai').value||'').trim();
   return f?`${code}__${f}`:code;
 }
-function pbSig(){const code=ifCurrentCode();return code+'|ak:'+(window.AK?AK.sig(code):'');}
+function pbSig(){const code=ifCurrentCode();return code+'|'+_d('soban').value+'|ak:'+(window.AK?AK.sig(code):'');}
 function renderPhotoPanel(){
   const el=_d('ws-photo'); if(!el)return;
   const code=ifCurrentCode();
   const sig=pbSig();
   if(el.dataset.sig===sig)return; el.dataset.sig=sig; el.innerHTML='';
   if(!code){el.innerHTML='<div class="pb-empty" style="margin:auto;padding:14px 0">遺構種別・番号を選ぶと、断面の写真を撮って朱書きできます</div>';return;}
-  if(window.AK)el.appendChild(AK.bandStrip(code));
+  if(window.AK)el.appendChild(AK.inlinePanel(code,_d('soban').value||''));
 }
 function refreshPhotoPanel(){const el=_d('ws-photo');if(el)el.dataset.sig='';renderPhotoPanel();}
 // ---- バンド高さの可変（ドラッグ）----
@@ -1997,8 +1998,14 @@ ifRenderWS();syncInputUI();
 .ak-bar .ak-sp{flex:1}
 .ak-hbtn{background:rgba(255,255,255,.14);color:#fff;border:1px solid rgba(255,255,255,.35);border-radius:8px;padding:7px 11px;cursor:pointer;font-size:13px;font-weight:700}
 .ak-hbtn.main{background:#2ecc71;border-color:#2ecc71}
-.ak-edit{flex:1;display:flex;min-height:0}
-.ak-side{width:290px;min-width:290px;background:#fff;border-right:1px solid #d5dbe3;overflow:auto;padding:10px 12px;font-size:13px}
+.ak-edit{flex:1;display:flex;min-height:0;position:relative}
+.ak-side{position:absolute;left:0;top:0;bottom:0;z-index:5;width:300px;max-width:86vw;background:#fff;border-right:1px solid #d5dbe3;overflow:auto;padding:10px 12px;font-size:13px;box-shadow:4px 0 18px rgba(0,0,0,.25);transform:translateX(-105%);transition:transform .2s}
+.ak-modal.side-open .ak-side{transform:none}
+.ak-chipbar{position:absolute;left:10px;right:10px;bottom:10px;z-index:2;display:none;flex-wrap:wrap;gap:6px;align-items:center}
+.ak-chipbar.show{display:flex}
+.ak-chipbar .cb{min-width:40px;padding:7px 12px;border-radius:18px;border:1px solid #e3b4ae;background:rgba(255,255,255,.95);color:#c4200f;font-weight:800;font-size:15px;cursor:pointer}
+.ak-chipbar .cb.on{background:#e0301e;border-color:#e0301e;color:#fff}
+.ak-chipbar .lbl{color:#fff;font-size:12px;background:rgba(0,0,0,.45);padding:4px 8px;border-radius:6px}
 .ak-stage{flex:1;position:relative;overflow:hidden;background:#2b3440}
 #akCv{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
 .ak-field{margin-bottom:8px}
@@ -2024,10 +2031,7 @@ ifRenderWS();syncInputUI();
 .ak-zoom{position:absolute;right:10px;bottom:10px;background:rgba(0,0,0,.45);color:#fff;font-size:12px;padding:3px 8px;border-radius:6px}
 .ak-drop{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:12px;color:#dfe6ee}
 .ak-drop button{font-size:16px;padding:12px 20px;background:#2c5f8a;color:#fff;border:0;border-radius:8px;cursor:pointer;font-weight:700}
-@media (max-width:820px){
-  .ak-edit{flex-direction:column}
-  .ak-side{width:auto;min-width:0;max-height:40%;border-right:0;border-bottom:1px solid #d5dbe3}
-}
+
 /* 一覧・写真バンドの断面サムネイル */
 .ak-strip{display:flex;flex-wrap:wrap;gap:6px;align-items:stretch}
 .ak-card{width:96px;border:1px solid #e3b4ae;border-radius:6px;overflow:hidden;background:#fff;cursor:pointer;flex:none}
@@ -2037,6 +2041,18 @@ ifRenderWS();syncInputUI();
 .ak-area{padding:10px;border-top:1px solid #d0dde8;margin-top:6px}
 .ak-area-title{font-size:12px;font-weight:bold;color:#c4200f;margin-bottom:8px}
 .pb-secs{flex:none;background:#fff;border:1px solid #f0c9c3;border-radius:6px;padding:6px}
+.pb-inline{display:flex;flex-direction:column;gap:6px}
+.pb-inline-head{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.pb-inline-head .ttl{font-size:14px;color:#c4200f;font-weight:700}
+.pb-inline-head .sec{border:1px solid #e3b4ae;background:#fff;color:#c4200f;border-radius:16px;padding:5px 12px;font-size:13px;font-weight:700;cursor:pointer}
+.pb-inline-head .sec.on{background:#e0301e;border-color:#e0301e;color:#fff}
+.pb-inline-head .sec.add{border-style:dashed}
+.pb-inline-head .msg{font-size:13px;color:#334;margin-left:4px;flex:1;min-width:160px}
+.pb-inline-head .msg b{color:#c4200f}
+.pb-inline-head .tool{border:1px solid #cfe0ee;background:#fff;color:#2c5f8a;border-radius:6px;padding:6px 10px;font-size:13px;font-weight:700;cursor:pointer}
+.pb-inline-head .tool:disabled{opacity:.4}
+.pb-row.ak-inline{background:#2b3440;display:block;overflow:hidden}
+.pb-row.ak-inline canvas{display:block;touch-action:none;cursor:crosshair}
 .pb-secs{border:none;background:transparent;padding:0}
 .pb-secs .ak-card{width:168px}.pb-secs .ak-card img{width:168px;height:112px}.pb-secs .ak-card span{font-size:13px;padding:4px 6px}
 .pb-secs .ak-add{width:168px;min-height:140px;font-size:14px}
@@ -2060,6 +2076,7 @@ ifRenderWS();syncInputUI();
   </div>
   <div class="ak-edit">
     <aside class="ak-side">
+      <div style="text-align:right;margin-bottom:4px"><button class="ak-btn" id="akSideClose">✕ 閉じる</button></div>
       <div class="ak-unit" id="akUnit"></div>
       <div class="ak-row2">
         <div class="ak-field"><label>断面名（SPL）</label><select id="akSection"></select></div>
@@ -2091,6 +2108,7 @@ ifRenderWS();syncInputUI();
     <section class="ak-stage" id="akStage">
       <canvas id="akCv"></canvas>
       <div class="ak-tools">
+        <button class="ak-tool" id="akSideBtn" title="断面名・日付・記録者・SP・撮り直し">☰ 情報</button>
         <button class="ak-tool shu on" data-tool="solid">実線</button>
         <button class="ak-tool shu" data-tool="dashed">破線（推定）</button>
         <button class="ak-tool" data-tool="label">層番号</button>
@@ -2107,6 +2125,7 @@ ifRenderWS();syncInputUI();
         <div style="display:flex;gap:10px"><button id="akPickCam">📷 撮影</button><button id="akPickLib">🖼 選択</button></div>
         <div class="ak-hint" style="color:#b9c4d0">できるだけ断面の正面から撮ると、朱書きが分かりやすくなります。</div>
       </div>
+      <div class="ak-chipbar" id="akChipbar"></div>
       <div class="ak-zoom" id="akZoomTag"></div>
     </section>
   </div>
@@ -2199,7 +2218,7 @@ window.AK=(()=>{
   /* ---------- 描画 ---------- */
   const lwFor=(W,H)=>Math.max(2,Math.max(W,H)/450);
   function roundRect(c,x,y,w,h,r){c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath();}
-  function drawAnn(c,a,W,H){   // c は写真の画素座標に変換済み
+  function drawAnn(c,a,W,H,minLabel){   // minLabel：小さく表示するとき層番号の最小の大きさ（写真の画素）   // c は写真の画素座標に変換済み
     const w=lwFor(W,H);
     for(const st of a.strokes){
       if(st.pts.length<2)continue;
@@ -2207,13 +2226,13 @@ window.AK=(()=>{
       if(st.style==='dashed')c.setLineDash([w*3.2,w*2.6]);
       c.beginPath();c.moveTo(st.pts[0][0],st.pts[0][1]);for(let i=1;i<st.pts.length;i++)c.lineTo(st.pts[i][0],st.pts[i][1]);c.stroke();c.restore();
     }
-    const fs=w*7.5;
+    const fs=w*7.5, fl=Math.max(w*4.8,minLabel||0);   // fl：層番号の文字（小さめ）
     for(const L of a.labels){
-      c.save();c.font=`bold ${fs}px sans-serif`;c.textAlign='center';c.textBaseline='middle';
-      const tw=Math.max(c.measureText(L.no).width+fs*0.6,fs*1.35);
-      c.fillStyle='rgba(255,255,255,.9)';c.strokeStyle=SHU;c.lineWidth=w*0.8;
-      roundRect(c,L.x-tw/2,L.y-fs*0.68,tw,fs*1.36,fs*0.68);c.fill();c.stroke();
-      c.fillStyle='#c4200f';c.fillText(L.no,L.x,L.y+fs*0.04);c.restore();
+      c.save();c.font=`bold ${fl}px sans-serif`;c.textAlign='center';c.textBaseline='middle';
+      const tw=Math.max(c.measureText(L.no).width+fl*0.6,fl*1.35);
+      c.fillStyle='rgba(255,255,255,.9)';c.strokeStyle=SHU;c.lineWidth=w*0.6;
+      roundRect(c,L.x-tw/2,L.y-fl*0.68,tw,fl*1.36,fl*0.68);c.fill();c.stroke();
+      c.fillStyle='#c4200f';c.fillText(L.no,L.x,L.y+fl*0.04);c.restore();
     }
     for(const [k,lab] of [['A','SPA'],['B','SPA′']]){
       const p=a.sp[k];if(!p)continue;const r=w*3.2;
@@ -2272,26 +2291,34 @@ window.AK=(()=>{
     g('akLayers').innerHTML=all.length?all.map(L=>`<div class="ak-lay${L.no===curLayer?' on':''}" data-no="${esc(L.no)}"><span class="ak-chip">${esc(L.no)}</span><span class="ak-note">${esc(L.note)}</span></div>`).join('')
       :'<div class="ak-hint" style="color:#b26a00">この遺構の層はまだ土層台帳にありません。下の欄で番号を使うか、先に層を入力してください。</div>';
     g('akLayers').querySelectorAll('.ak-lay').forEach(el=>el.onclick=()=>{curLayer=el.dataset.no;setTool('label');renderLayers();});
+    // 写真の上に出す層番号の選択（「層番号」ツールのとき）
+    g('akChipbar').innerHTML=all.length?'<span class="lbl">層番号</span>'+all.map(L=>`<button class="cb${L.no===curLayer?' on':''}" data-no="${esc(L.no)}">${esc(L.no)}</button>`).join('')
+      :'<span class="lbl">層がまだありません（☰ 情報 から番号を追加できます）</span>';
+    g('akChipbar').querySelectorAll('.cb').forEach(b=>b.onclick=()=>{curLayer=b.dataset.no;renderLayers();});
   }
   function updateSp(){
     const a=ann.sp.A,b=ann.sp.B;
     g('akSp').innerHTML=`SPA：${a?'<span class="ak-ok">指定済み</span>':'<span class="ak-ng">未指定</span>'}　SPA′：${b?'<span class="ak-ok">指定済み</span>':'<span class="ak-ng">未指定</span>'}`;
   }
-  function setTool(t){tool=t;document.querySelectorAll('.ak-tool[data-tool]').forEach(b=>b.classList.toggle('on',b.dataset.tool===t));}
+  function setTool(t){tool=t;document.querySelectorAll('.ak-tool[data-tool]').forEach(b=>b.classList.toggle('on',b.dataset.tool===t));g('akChipbar').classList.toggle('show',t==='label');}
+  const sideOpen=v=>g('akModal').classList.toggle('side-open',v);
+  g('akSideBtn').onclick=()=>sideOpen(!g('akModal').classList.contains('side-open'));
+  g('akSideClose').onclick=()=>sideOpen(false);
 
-  async function openRec(r){
+  async function openRec(r,opt){
     rec=r;ann=r.ann?JSON.parse(JSON.stringify(r.ann)):emptyAnn();undoSt=[];redoSt=[];extraNos=[];dirty=false;live=null;
     g('akDate').value=r.date||today();g('akRecorder').value=r.recorder||'';
     img=r.photo?await blobToImage(r.photo):null;
     if(!g('akModal').classList.contains('open'))BackNav.push(onBack);
-    g('akModal').classList.add('open');
+    g('akModal').classList.add('open');g('akModal').classList.remove('side-open');
     renderSide();
     g('akDrop').style.display=img?'none':'flex';
     g('akStatus').innerHTML=r.updatedAt?'<span class="ak-ok">保存済み</span>':'';
     setTool('solid');
+    if(opt&&opt.no){if(!layersFor(rec).some(L=>L.no===opt.no)&&!extraNos.includes(opt.no))extraNos.push(opt.no);curLayer=opt.no;renderLayers();setTool('label');}
     requestAnimationFrame(()=>{resize();fit();});
   }
-  function open(id){const s=list.find(x=>x.id===id);if(s)openRec(s);}
+  function open(id,opt){const s=list.find(x=>x.id===id);if(s)openRec(s,opt);}
   function newFor(u,viaCamera){
     if(!u||!u.ikoType||!u.ikoNum){alert('先に遺構種別・遺構番号を選んでください');return;}
     const key=unitKeyOf(u);
@@ -2346,6 +2373,7 @@ window.AK=(()=>{
   cv.addEventListener('contextmenu',e=>e.preventDefault());
   cv.addEventListener('pointerdown',e=>{
     if(!img)return;
+    if(g('akModal').classList.contains('side-open')){g('akModal').classList.remove('side-open');return;}  // 情報欄を閉じるだけ
     if(e.pointerType==='pen')sawPen=true;
     try{cv.setPointerCapture(e.pointerId);}catch(_){}
     pointers.set(e.pointerId,{x:e.offsetX,y:e.offsetY});
@@ -2530,7 +2558,67 @@ window.AK=(()=>{
     box.appendChild(strip);return box;
   }
 
-  return {load,forUnit,sig,open,newFor,newFromInput,listArea,bandStrip,compositeURL,exportAll,importAll,clearAll,sectionId};
+  /* ---------- 入力タブ：層を入力しながら朱書き写真に層番号を置く ---------- */
+  const bmpCache=new Map();          // id -> {photo, bmp}
+  const inlineSel={};                // unitKey -> 表示中の断面id
+  let inlineUndo=null;               // {id, labels}
+  async function bitmapFor(s){const c=bmpCache.get(s.id);if(c&&c.photo===s.photo)return c.bmp;const b=await blobToImage(s.photo);bmpCache.set(s.id,{photo:s.photo,bmp:b});return b;}
+  async function saveSection(s){
+    const im=await bitmapFor(s);
+    s.thumb=await makeThumb(im,s.ann);s.updatedAt=Date.now();s.sectionId=sectionId(s);
+    await dbPut(s);const i=list.findIndex(x=>x.id===s.id);if(i>=0)list[i]=s;else list.push(s);
+  }
+  function inlinePanel(code,soban){
+    const secs=forUnit(code);
+    const box=document.createElement('div');box.className='pb-inline';
+    if(!secs.length){
+      box.innerHTML=`<div class="pb-inline-head"><span class="ttl">🖍 断面朱書き</span><span class="msg">まず断面の写真を撮って、層の線を引いてください</span></div>`;
+      const add=document.createElement('button');add.className='ak-add';add.style.cssText='width:auto;min-height:0;padding:14px 18px';add.textContent='＋ 断面の写真を撮る';add.onclick=newFromInput;
+      box.appendChild(add);return box;
+    }
+    let sel=secs.find(x=>x.id===inlineSel[code])||secs[secs.length-1];inlineSel[code]=sel.id;
+    const placed=sel.ann.labels.some(L=>L.no===soban);
+    const head=document.createElement('div');head.className='pb-inline-head';
+    head.innerHTML=`<span class="ttl">🖍</span>`+secs.map(x=>`<button class="sec${x.id===sel.id?' on':''}" data-id="${x.id}">${esc(x.section)}断面</button>`).join('')+
+      `<button class="sec add">＋ 撮影</button><span class="msg">${soban?`<b>第${esc(soban)}層</b>：${placed?'配置済み（タップで移動）':'写真をタップして位置を指定'}`:'層番を入れると、写真に層番号を置けます'}</span>`+
+      `<button class="tool" data-act="undo"${inlineUndo&&inlineUndo.id===sel.id?'':' disabled'}>↶ 取り消し</button><button class="tool" data-act="open">🔍 拡大して描く</button>`;
+    head.querySelectorAll('.sec[data-id]').forEach(b=>b.onclick=()=>{inlineSel[code]=b.dataset.id;refreshOutside();});
+    head.querySelector('.sec.add').onclick=newFromInput;
+    head.querySelector('[data-act=open]').onclick=()=>open(sel.id,soban?{no:soban}:null);
+    head.querySelector('[data-act=undo]').onclick=async()=>{
+      if(!inlineUndo||inlineUndo.id!==sel.id)return;sel.ann.labels=inlineUndo.labels;inlineUndo=null;await saveSection(sel);refreshOutside();
+    };
+    box.appendChild(head);
+    const row=document.createElement('div');row.className='pb-row ak-inline';
+    const cvs=document.createElement('canvas');row.appendChild(cvs);box.appendChild(row);
+    let tf=null;
+    async function paint(){
+      const bmp=await bitmapFor(sel);const d=window.devicePixelRatio||1;
+      const W=row.clientWidth,H=row.clientHeight;if(!W||!H)return;
+      cvs.width=Math.round(W*d);cvs.height=Math.round(H*d);cvs.style.width=W+'px';cvs.style.height=H+'px';
+      const k=Math.min(W/bmp.width,H/bmp.height),ox=(W-bmp.width*k)/2,oy=(H-bmp.height*k)/2;tf={k,ox,oy,w:bmp.width,h:bmp.height};
+      const c=cvs.getContext('2d');c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,cvs.width,cvs.height);
+      c.setTransform(k*d,0,0,k*d,ox*d,oy*d);c.drawImage(bmp,0,0);drawAnn(c,sel.ann,bmp.width,bmp.height,13/k);
+      const L=sel.ann.labels.find(x=>x.no===soban);   // 今の層番を目立たせる
+      if(L){const r=Math.max(lwFor(bmp.width,bmp.height)*4.8,13/k)*1.1;c.beginPath();c.arc(L.x,L.y,r,0,Math.PI*2);c.lineWidth=2/k;c.strokeStyle='#ffd400';c.stroke();}
+    }
+    let down=null;
+    cvs.addEventListener('contextmenu',e=>e.preventDefault());
+    cvs.addEventListener('pointerdown',e=>{down={x:e.offsetX,y:e.offsetY};});
+    cvs.addEventListener('pointerup',async e=>{
+      if(!down||!tf)return;const moved=Math.hypot(e.offsetX-down.x,e.offsetY-down.y);down=null;if(moved>12)return;
+      if(!soban){alert('先に層番を入れてください');return;}
+      const x=(e.offsetX-tf.ox)/tf.k,y=(e.offsetY-tf.oy)/tf.k;if(x<0||y<0||x>tf.w||y>tf.h)return;
+      inlineUndo={id:sel.id,labels:JSON.parse(JSON.stringify(sel.ann.labels))};
+      const L=sel.ann.labels.find(q=>q.no===soban);
+      if(L){L.x=+x.toFixed(1);L.y=+y.toFixed(1);}else sel.ann.labels.push({no:soban,x:+x.toFixed(1),y:+y.toFixed(1)});
+      await saveSection(sel);refreshOutside();
+    });
+    if(window.ResizeObserver){const ro=new ResizeObserver(()=>paint());ro.observe(row);}else setTimeout(paint,0);
+    return box;
+  }
+
+  return {load,forUnit,sig,open,inlinePanel,newFor,newFromInput,listArea,bandStrip,compositeURL,exportAll,importAll,clearAll,sectionId};
 })();
 window.addEventListener('load',()=>{AK.load().then(()=>{if(typeof refreshPhotoPanel==='function')refreshPhotoPanel();renderList();});});
 </script>
