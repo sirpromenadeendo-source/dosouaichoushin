@@ -1,13 +1,18 @@
 // 土層台帳 サービスワーカー
-//   アプリ本体を端末に保存し、電波のない現場でも起動できるようにする。
-//   更新：まず保存済みの版ですぐ起動し、裏で新しい版を取得して次回の起動から使う。
-//   入力データ（記録・写真・朱書き）は IndexedDB にあり、ここでは扱わない。
-const CACHE = 'dosodaicho-v3.41';
+//
+// 方針：通信を優先する（写しこみ看板・調査日誌と同じ）。
+//   ・オンライン → 毎回サーバから取る＝GitHubに上げた更新が次の起動からすぐ反映される
+//   ・圏外       → 手元の控えを返す＝アプリが開く
+//   ・電波が弱い → 5秒待っても取れなければ手元の控えで起動し、取れた版は次回に使う
+// 入力データ（記録・写真・朱書き）は IndexedDB にあり、ここでは扱わない。
+const CACHE = 'dosodaicho-v3.42';
+const WAIT_MS = 5000;
 const FILES = ['./', './index.html', './manifest.webmanifest',
   './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
+  self.skipWaiting();
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).catch(() => {}));
 });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys()
@@ -16,15 +21,25 @@ self.addEventListener('activate', e => {
 });
 self.addEventListener('fetch', e => {
   const req = e.request;
-  if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
-  e.respondWith(caches.open(CACHE).then(async c => {
-    const key = req.mode === 'navigate' ? './index.html' : req;
-    const hit = await c.match(key, { ignoreSearch: true });
-    const net = fetch(req).then(res => {
-      if (res && res.ok) c.put(key, res.clone());
-      return res;
-    }).catch(() => null);
-    if (hit) { e.waitUntil(net); return hit; }
-    return (await net) || new Response('オフラインです', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+  const url = new URL(req.url);
+  if (req.method !== 'GET' || url.origin !== location.origin) return;
+  const key = (req.mode === 'navigate' && url.pathname.endsWith('/')) ? './index.html' : req;
+  const offline = () => new Response('オフラインです', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+
+  // サーバから取る（取れたら控えも更新）
+  const net = fetch(req, { cache: 'no-store' }).then(res => {
+    if (res && res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(key, copy)); }
+    return res;
+  });
+  e.waitUntil(net.catch(() => {}));
+
+  e.respondWith(new Promise(resolve => {
+    let done = false;
+    const finish = r => { if (!done) { done = true; resolve(r); } };
+    const fromCache = () => caches.match(key, { ignoreSearch: true });
+    // 電波が弱くて時間がかかるときは、控えがあればそれで先に起動する
+    const timer = setTimeout(() => fromCache().then(hit => { if (hit) finish(hit); }), WAIT_MS);
+    net.then(res => { clearTimeout(timer); finish(res); })
+       .catch(() => { clearTimeout(timer); fromCache().then(hit => finish(hit || offline())); });
   }));
 });
