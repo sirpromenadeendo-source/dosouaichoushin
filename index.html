@@ -318,7 +318,7 @@ textarea.ws-text{min-height:110px;resize:vertical}
 <body>
 
 <header>
-  <h1>🏺 土層台帳 <span style="font-size:12px;font-weight:400;color:#aad;letter-spacing:.02em">ver.3.21</span></h1>
+  <h1>🏺 土層台帳 <span style="font-size:12px;font-weight:400;color:#aad;letter-spacing:.02em">ver.3.30</span></h1>
   <div id="autoSaveStatus" style="font-size:11px;color:#aad">自動保存：未保存</div>
 </header>
 
@@ -393,9 +393,8 @@ textarea.ws-text{min-height:110px;resize:vertical}
     <button class="btn btn-gray" onclick="resetForm()">リセット</button>
   </div>
 
-  <!-- ① 写真バンド -->
+  <!-- ① 断面朱書き（写真はここに集約） -->
   <div class="photo-band" id="ws-photo"></div>
-  <div class="band-divider" data-band="photo"></div>
 
   <!-- ② 項目バンド -->
   <div class="fields-band" id="ws-fields">
@@ -403,8 +402,6 @@ textarea.ws-text{min-height:110px;resize:vertical}
     <div id="ws-konnyu"></div>
   </div>
   <div class="band-divider" data-band="fields"></div>
-  <input type="file" id="ifPhotoCam" accept="image/*" capture="environment" multiple style="display:none">
-  <input type="file" id="ifPhotoLib" accept="image/*" multiple style="display:none">
 
   <!-- ③ ワークスペース -->
   <div class="ws">
@@ -1089,8 +1086,8 @@ function renderList() {
     const u = units[key];
     u.items.sort((a,b) => (parseInt(a.r.soban)||0) - (parseInt(b.r.soban)||0));
     const isOpen = openGroups.has(key);
-    const photos = groupPhotos[key] || [];
-    const photoCount = photos.length ? `📷${photos.length}枚` : '';
+    const nSec = window.AK ? AK.forUnit(key).length : 0;
+    const photoCount = nSec ? `🖍${nSec}断面` : '';
 
     const header = document.createElement('div');
     header.className = 'group-header';
@@ -1107,7 +1104,6 @@ function renderList() {
     body.className = `group-body ${isOpen ? 'open' : ''}`;
     body.id = `group_${key}`;
     body.appendChild(makeLayerTable(u.items));
-    body.appendChild(makePhotoArea(key, photos));
     if (window.AK) { const r0 = u.items[0].r; body.appendChild(AK.listArea(key, { ikoType: r0.ikoType, ikoNum: r0.ikoNum, futai: r0.futai })); }
 
     container.appendChild(header);
@@ -1154,42 +1150,6 @@ function makeLayerTable(items) {
   return wrap;
 }
 
-function makePhotoArea(photoKey, photos) {
-  const photoArea = document.createElement('div');
-  photoArea.className = 'photo-area';
-  photoArea.innerHTML = `<div class="photo-area-title">📷 メモ写真</div>`;
-  const grid = document.createElement('div');
-  grid.className = 'photo-grid';
-  grid.id = `photoGrid_${photoKey}`;
-  photos.forEach(p => grid.appendChild(makePhotoCard(photoKey, p)));
-  photoArea.appendChild(grid);
-  const btnWrap = document.createElement('div');
-  btnWrap.className = 'photo-add-btns';
-  const camBtn = document.createElement('button');
-  camBtn.className = 'photo-add-btn';
-  camBtn.textContent = '📷 カメラ撮影';
-  camBtn.addEventListener('click', () => triggerPhotoInput(photoKey, 'camera'));
-  const libBtn = document.createElement('button');
-  libBtn.className = 'photo-add-btn';
-  libBtn.textContent = '🖼 ライブラリから選択';
-  libBtn.addEventListener('click', () => triggerPhotoInput(photoKey, 'library'));
-  btnWrap.appendChild(camBtn);
-  btnWrap.appendChild(libBtn);
-  photoArea.appendChild(btnWrap);
-  const camInput = document.createElement('input');
-  camInput.type='file'; camInput.accept='image/*'; camInput.capture='environment';
-  camInput.multiple=true; camInput.className='photo-input';
-  camInput.id=`photoCamInput_${photoKey}`;
-  camInput.addEventListener('change', e => handlePhotoInput(e, photoKey));
-  photoArea.appendChild(camInput);
-  const libInput = document.createElement('input');
-  libInput.type='file'; libInput.accept='image/*'; libInput.multiple=true;
-  libInput.className='photo-input'; libInput.id=`photoLibInput_${photoKey}`;
-  libInput.addEventListener('change', e => handlePhotoInput(e, photoKey));
-  photoArea.appendChild(libInput);
-  return photoArea;
-}
-
 function toggleSubGroup(subKey) {
   const body = document.getElementById(`subGroup_${subKey}`);
   const arrow = document.getElementById(`subArrow_${subKey}`);
@@ -1203,80 +1163,6 @@ function toggleSubGroup(subKey) {
     if (arrow) arrow.textContent = '▶';
     openSubGroups.delete(subKey);
   }
-}
-
-function makePhotoCard(code, p) {
-  const card = document.createElement('div');
-  card.className = 'photo-card';
-  card.id = `photo_${p.id}`;
-  card.innerHTML = `
-    <img src="${p.dataUrl}" alt="${p.caption||''}">
-    <div class="photo-caption" title="${p.caption||''}">${p.caption||'（メモなし）'}</div>
-    <button class="photo-del" onclick="deletePhoto('${code}','${p.id}')">✕</button>
-  `;
-  card.querySelector('img').addEventListener('click', () => editCaption(code, p.id));
-  return card;
-}
-
-function triggerPhotoInput(code, type) {
-  const id = type === 'camera' ? `photoCamInput_${code}` : `photoLibInput_${code}`;
-  const input = document.getElementById(id);
-  if (input) input.click();
-}
-
-function handlePhotoInput(e, code) {
-  const files = Array.from(e.target.files);
-  if (!files.length) return;
-  if (!groupPhotos[code]) groupPhotos[code] = [];
-  let loaded = 0;
-  files.forEach(file => {
-    const reader = new FileReader();
-    reader.onload = ev => {
-      const id = `p_${Date.now()}_${Math.random().toString(36).slice(2,6)}`;
-      const caption = '';   // メモは写真下の帯をタップして後から入力
-      groupPhotos[code].push({ id, dataUrl: ev.target.result, baseUrl: ev.target.result, annoUrl: '', caption });
-      loaded++;
-      if (loaded === files.length) {
-        renderList();
-        autoSave();
-        if (typeof ifSetSelectedPhoto === 'function' && typeof ifCurrentCode === 'function' && code === ifCurrentCode() && groupPhotos[code].length) {
-          ifSetSelectedPhoto(groupPhotos[code][groupPhotos[code].length-1].id);
-        }
-        if (typeof refreshPhotoPanel === 'function') refreshPhotoPanel();
-        // 開いていたグループを再度開く
-        openGroups.forEach(c => {
-          const b = document.getElementById(`group_${c}`);
-          const arr = document.querySelector(`#group_${c}`)?.previousElementSibling?.querySelector('.group-arrow');
-          if (b) { b.classList.add('open'); }
-          if (arr) arr.classList.add('open');
-        });
-      }
-    };
-    reader.readAsDataURL(file);
-  });
-  e.target.value = '';
-}
-
-async function deletePhoto(code, id) {
-  if (!(await UI.confirm('この写真を削除しますか？', { okText: '削除', danger: true }))) return;
-  if (groupPhotos[code]) {
-    groupPhotos[code] = groupPhotos[code].filter(p => p.id !== id);
-  }
-  renderList();
-  autoSave();
-  if (typeof refreshPhotoPanel === 'function') refreshPhotoPanel();
-}
-
-async function editCaption(code, id) {
-  const photos = groupPhotos[code] || [];
-  const p = photos.find(p => p.id === id);
-  if (!p) return;
-  const newCaption = await UI.prompt('写真のメモ', p.caption || '');
-  if (newCaption === null) return;
-  p.caption = newCaption;
-  renderList();
-  autoSave();
-  if (typeof refreshPhotoPanel === 'function') refreshPhotoPanel();
 }
 
 function toggleGroup(code) {
@@ -1641,13 +1527,6 @@ async function openLedger() {
     });
     h += `<div class="ck-legend">${legend}</div>`;
 
-    // メモ写真（ある場合のみ末尾に）
-    const photos = groupPhotos[key] || [];
-    if (photos.length) {
-      const imgSize = photos.length <= 3 ? 200 : photos.length <= 6 ? 150 : 110;
-      h += `<div class="ck-photo-title">メモ写真</div><div class="ledger-photos">` + photos.map(p => `
-        <div class="ledger-photo-item"><img src="${p.dataUrl}" width="${imgSize}" height="${Math.round(imgSize*0.75)}" alt=""><div class="ledger-photo-cap">${e(p.caption||'')}</div></div>`).join('') + `</div>`;
-    }
     const akSecs = window.AK ? AK.forUnit(key) : [];
     if (akSecs.length) {
       h += `<div class="ck-photo-title">断面朱書き</div>` + akSecs.map(sct => `
@@ -2063,9 +1942,7 @@ function ifKnNext(){
   if(i>=0&&i<KN_FIELDS.length-1){knEdit={id:knEdit.id,key:KN_FIELDS[i+1].key};syncInputUI();ifRenderWS();}
 }
 function ifKnDelRow(id){if(typeof removeKonnyu==='function')removeKonnyu(Number(id));if(knEdit&&knEdit.id===id)knEdit=null;updatePreview();ifRenderWS();}
-// ---- 写真バンド（2段表示＋表示写真ピッカー）----
-let photoDisplay=[];      // 表示中の写真id（最大2）
-let pbPickerOpen=false;
+// ---- 写真バンド：断面朱書きのみ（メモ写真機能は廃止）----
 function ifCurrentCode(){ // 写真の保存キー（遺構コード＋付帯施設）
   const t=_d('ikoType').value,n=_d('ikoNum').value;
   if(!t||!n)return '';
@@ -2073,85 +1950,16 @@ function ifCurrentCode(){ // 写真の保存キー（遺構コード＋付帯施
   const f=(_d('futai').value||'').trim();
   return f?`${code}__${f}`:code;
 }
-function ifUnitLabel(){
-  const t=_d('ikoType').value,n=_d('ikoNum').value;
-  if(!t||!n)return '';
-  return t+String(n).padStart(2,'0')+((_d('futai').value||'').trim());
-}
-// 撮影/追加された写真を表示スロット先頭へ
-function ifSetSelectedPhoto(id){photoDisplay=photoDisplay.filter(x=>x!==id);photoDisplay.unshift(id);if(photoDisplay.length>2)photoDisplay=photoDisplay.slice(0,2);}
-function ifTogglePicker(){pbPickerOpen=!pbPickerOpen;refreshPhotoPanel();}
-function ifPickDisplay(id){
-  const i=photoDisplay.indexOf(id);
-  if(i>=0)photoDisplay.splice(i,1);
-  else{photoDisplay.unshift(id);if(photoDisplay.length>2)photoDisplay=photoDisplay.slice(0,2);}
-  refreshPhotoPanel();
-}
-function ifDelPhoto(code,id){photoDisplay=photoDisplay.filter(x=>x!==id);deletePhoto(code,id);}
-function pbSig(){
-  const code=ifCurrentCode();
-  const photos=code?(groupPhotos[code]||[]):[];
-  return code+'#'+photos.map(p=>p.id+':'+((p.dataUrl||'').length)).join(',')+'|d:'+photoDisplay.join(',')+'|pk:'+pbPickerOpen+'|ak:'+(window.AK?AK.sig(code):'');
-}
+function pbSig(){const code=ifCurrentCode();return code+'|ak:'+(window.AK?AK.sig(code):'');}
 function renderPhotoPanel(){
   const el=_d('ws-photo'); if(!el)return;
   const code=ifCurrentCode();
-  const photos=code?(groupPhotos[code]||[]):[];
-  photoDisplay=photoDisplay.filter(id=>photos.some(p=>p.id===id));
-  if(photoDisplay.length===0&&photos.length)photoDisplay=photos.slice(-2).reverse().map(p=>p.id);
   const sig=pbSig();
   if(el.dataset.sig===sig)return; el.dataset.sig=sig; el.innerHTML='';
-  if(!code){el.innerHTML='<div class="pb-empty" style="margin:auto">遺構種別・番号を選ぶと写真を撮れます</div>';return;}
-  const hasPhoto=photoDisplay.length>0;
-  // 表示エリア（1枚→1段 / 2枚→2段）
-  const disp=document.createElement('div');disp.className='pb-display';
-  const nRows=photoDisplay.length>=2?2:1;
-  for(let i=0;i<nRows;i++){
-    const p=photoDisplay[i]?photos.find(x=>x.id===photoDisplay[i]):null;
-    const row=document.createElement('div');row.className='pb-row';
-    if(p){
-      row.innerHTML=`<img src="${p.dataUrl}" alt="" style="margin:auto">
-        <button class="hbtn hedit" title="全画面で拡大" onclick="openPhotoViewer('${code}','${p.id}')">🔍</button>
-        <button class="hbtn hdel" title="削除" onclick="ifDelPhoto('${code}','${p.id}')">✕</button>
-        <div class="cap" onclick="editCaption('${code}','${p.id}')">${_esc(p.caption)||'（メモを追加）'}</div>`;
-    }else{
-      row.innerHTML=`<div class="pb-empty">写真がありません。下の「📷 撮影」「🖼 選択」で追加</div>`;
-    }
-    disp.appendChild(row);
-  }
-  el.appendChild(disp);
-  // ピッカー
-  if(pbPickerOpen){
-    const pk=document.createElement('div');pk.className='pb-picker';
-    pk.innerHTML=`<div class="pk-title">${ifUnitLabel()||code}：表示する写真をタップ（2枚まで／再タップで解除）</div>`;
-    const th=document.createElement('div');th.className='pb-thumbs';
-    if(!photos.length)th.innerHTML='<div style="color:#889;font-size:12px">写真がありません</div>';
-    photos.forEach(p=>{
-      const di=photoDisplay.indexOf(p.id);
-      const d=document.createElement('div');d.className='pb-thumb'+(di>=0?' on':'');
-      d.innerHTML=`<img src="${p.dataUrl}" alt="">`+(di>=0?`<span class="n">${di+1}</span>`:'');
-      d.onclick=()=>ifPickDisplay(p.id);
-      th.appendChild(d);
-    });
-    pk.appendChild(th);el.appendChild(pk);
-  }
-  // ボタン行
-  const btns=document.createElement('div');btns.className='pb-btns';
-  btns.innerHTML=`
-    <button class="pb-btn" onclick="_d('ifPhotoCam').click()">📷 撮影</button>
-    <button class="pb-btn" onclick="_d('ifPhotoLib').click()">🖼 選択</button>
-    <button class="pb-btn" style="background:${pbPickerOpen?'#e67e22':'#5a708a'}" onclick="ifTogglePicker()">🗂 表示を選ぶ（${photos.length}）</button>`;
-  el.appendChild(btns);
-  // 断面朱書き（専用撮影）
+  if(!code){el.innerHTML='<div class="pb-empty" style="margin:auto;padding:14px 0">遺構種別・番号を選ぶと、断面の写真を撮って朱書きできます</div>';return;}
   if(window.AK)el.appendChild(AK.bandStrip(code));
 }
 function refreshPhotoPanel(){const el=_d('ws-photo');if(el)el.dataset.sig='';renderPhotoPanel();}
-(function wirePhotoInputs(){
-  const cam=_d('ifPhotoCam'),lib=_d('ifPhotoLib');
-  const guard=e=>{const c=ifCurrentCode();if(!c){alert('先に遺構種別・遺構番号を選んでください');e.target.value='';return;}handlePhotoInput(e,c);};
-  if(cam)cam.onchange=guard;
-  if(lib)lib.onchange=guard;
-})();
 // ---- バンド高さの可変（ドラッグ）----
 function initBandResizers(){
   const panel=_d('panel-input'); if(!panel)return;
@@ -2229,6 +2037,9 @@ ifRenderWS();syncInputUI();
 .ak-area{padding:10px;border-top:1px solid #d0dde8;margin-top:6px}
 .ak-area-title{font-size:12px;font-weight:bold;color:#c4200f;margin-bottom:8px}
 .pb-secs{flex:none;background:#fff;border:1px solid #f0c9c3;border-radius:6px;padding:6px}
+.pb-secs{border:none;background:transparent;padding:0}
+.pb-secs .ak-card{width:168px}.pb-secs .ak-card img{width:168px;height:112px}.pb-secs .ak-card span{font-size:13px;padding:4px 6px}
+.pb-secs .ak-add{width:168px;min-height:140px;font-size:14px}
 .pb-secs .pk-title{font-size:11px;color:#c4200f;margin-bottom:5px;font-weight:700}
 /* メモ写真ビューア */
 .pv-modal{display:none;position:fixed;inset:0;z-index:1050;background:rgba(0,0,0,.9);flex-direction:column}
@@ -2303,36 +2114,7 @@ ifRenderWS();syncInputUI();
 <input type="file" id="akFileCam" accept="image/*" capture="environment" style="display:none">
 <input type="file" id="akFileLib" accept="image/*" style="display:none">
 
-<div class="pv-modal" id="pvModal">
-  <div class="pv-bar">
-    <button class="btn btn-white" onclick="pvZoom(-1)">🔍－</button>
-    <button class="btn btn-white" onclick="pvZoom(0)">全体</button>
-    <button class="btn btn-white" onclick="pvZoom(1)">🔍＋</button>
-    <button class="btn btn-gray" onclick="closePhotoViewer()">閉じる</button>
-  </div>
-  <div class="pv-body" id="pvBody"><img id="pvImg" alt=""></div>
-</div>
-
 <script>
-// ===== メモ写真ビューア（手書き機能の代わり） =====
-let pvScale=0;
-function openPhotoViewer(code,id){
-  const p=(groupPhotos[code]||[]).find(x=>x.id===id); if(!p)return;
-  const im=document.getElementById('pvImg'); im.src=p.dataUrl; im.oncontextmenu=ev=>ev.preventDefault(); pvScale=0; im.onload=()=>pvZoom(0);
-  document.getElementById('pvModal').classList.add('open');
-  BackNav.push(()=>closePhotoViewer(true));
-}
-function closePhotoViewer(fromBack){
-  if(!fromBack)BackNav.done();
-  document.getElementById('pvModal').classList.remove('open');
-}
-function pvZoom(dir){
-  const im=document.getElementById('pvImg'),b=document.getElementById('pvBody');
-  const fitS=Math.min(b.clientWidth/im.naturalWidth,b.clientHeight/im.naturalHeight)||1;
-  pvScale = dir===0 ? fitS : Math.min(6,Math.max(fitS*0.5,(pvScale||fitS)*(dir>0?1.4:1/1.4)));
-  im.style.width=Math.round(im.naturalWidth*pvScale)+'px';
-}
-
 // ═══════════════════════════════════════════════════
 // 断面朱書き（AK）
 //   保存先：IndexedDB dosodaicho / ストア sections（keyPath id）
