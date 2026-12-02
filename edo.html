@@ -1,0 +1,1193 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, interactive-widget=resizes-content">
+<meta name="theme-color" content="#5a3e8a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="土層台帳">
+<script>
+// このページは土層台帳の「江戸」モード。次回もこのモードで開く
+try { localStorage.setItem('dosoAppMode', 'edo'); } catch(e) {}
+</script>
+<title>土層観察表（江戸）</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{overscroll-behavior:none;-webkit-tap-highlight-color:transparent}
+canvas,.ak-card img{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+body{font-family:'Hiragino Sans','Meiryo','Noto Sans JP','Noto Sans CJK JP',sans-serif;font-size:14px;background:#f4f4f4;color:#222}
+header{background:#5a3e8a;color:#fff;padding:10px 14px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100}
+header h1{font-size:16px;font-weight:bold}
+.header-btns{display:flex;gap:6px;flex-wrap:wrap}
+.btn{padding:6px 10px;border:none;border-radius:5px;cursor:pointer;font-size:13px;font-weight:bold}
+.btn-white{background:#fff;color:#5a3e8a}
+.btn-green{background:#2ecc71;color:#fff}
+.btn-orange{background:#e67e22;color:#fff}
+.btn-red{background:#e74c3c;color:#fff}
+.btn-gray{background:#888;color:#fff}
+.tabs{display:flex;background:#3d2860;position:sticky;top:52px;z-index:99}
+.tab{flex:1;padding:10px 4px;text-align:center;color:#ccc;cursor:pointer;font-size:13px;border-bottom:3px solid transparent}
+.tab.active{color:#fff;border-bottom:3px solid #b39ddb;font-weight:bold}
+.panel{display:none;padding:12px}
+.panel.active{display:block}
+.meta-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:10px}
+.meta-group{display:flex;flex-direction:column;gap:3px}
+label{font-size:12px;color:#555;font-weight:bold}
+select,input[type=text],textarea{width:100%;padding:7px;border:1px solid #ccc;border-radius:5px;font-size:14px;background:#fff;-webkit-appearance:none}
+/* 凡例 */
+.legend-box{background:#ede8f5;border:1px solid #b39ddb;border-radius:6px;padding:8px 10px;margin-bottom:10px;font-size:12px}
+.legend-box strong{color:#5a3e8a}
+.legend-row{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:4px}
+.legend-item{white-space:nowrap}
+/* 層カード */
+.layer-card{background:#fff;border-radius:8px;border:1px solid #ddd;margin-bottom:8px;overflow:hidden}
+.layer-header{background:#5a3e8a;color:#fff;padding:8px 12px;display:flex;align-items:center;justify-content:space-between}
+.layer-header-left{display:flex;align-items:center;gap:8px;cursor:pointer;flex:1}
+.layer-num{font-size:18px;font-weight:bold;min-width:28px}
+.layer-summary{font-size:12px;color:#ccc}
+.layer-arrow{font-size:13px;transition:transform 0.2s}
+.layer-arrow.open{transform:rotate(90deg)}
+.layer-body{display:none;padding:10px}
+.layer-body.open{display:block}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}
+.row4{display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:6px;margin-bottom:8px}
+.field-group{display:flex;flex-direction:column;gap:3px}
+.field-label{font-size:11px;color:#666;font-weight:bold}
+.color-preview{font-size:13px;color:#5a3e8a;font-weight:bold;padding:4px 6px;background:#f0ebfa;border-radius:4px;min-height:30px;display:flex;align-items:center}
+/* 混入物テーブル */
+.konkyu-section{margin-bottom:10px}
+.konkyu-title{font-size:12px;font-weight:bold;color:#5a3e8a;margin-bottom:5px;padding-bottom:3px;border-bottom:1px solid #d0c8e8}
+.konkyu-table{width:100%;border-collapse:collapse;font-size:12px}
+.konkyu-table th{background:#ede8f5;color:#5a3e8a;padding:5px 3px;text-align:center;border:1px solid #ccc;white-space:nowrap;font-size:11px}
+.konkyu-table td{padding:4px 3px;border:1px solid #ddd;text-align:center;vertical-align:middle}
+.konkyu-table td.item-name{text-align:left;font-size:11px;font-weight:bold;background:#f9f7fd;min-width:65px;padding-left:5px}
+.konkyu-table select{padding:2px;font-size:12px;border:1px solid #ccc;border-radius:3px;width:100%}
+.konkyu-table input[type=text]{padding:3px;font-size:12px;border:1px solid #ccc;border-radius:3px}
+/* 記号ボタン */
+.symbol-group{display:flex;flex-wrap:wrap;gap:4px}
+.sym-btn{padding:5px 8px;border:1px solid #ccc;border-radius:4px;background:#fff;font-size:14px;cursor:pointer;min-width:36px;text-align:center}
+.sym-btn.selected{background:#5a3e8a;color:#fff;border-color:#5a3e8a}
+.sym-none{color:#aaa;font-size:12px;padding:5px 8px;border:1px dashed #ccc;border-radius:4px;cursor:pointer}
+.sym-none.selected{background:#888;color:#fff;border-color:#888}
+.add-layer-btn{background:#5a3e8a;color:#fff;border:none;border-radius:8px;padding:12px;font-size:15px;font-weight:bold;cursor:pointer;width:100%;margin:10px 0}
+/* 一覧 */
+.list-card{background:#fff;border-radius:8px;border:1px solid #ddd;margin-bottom:10px;overflow:hidden}
+.list-card-header{background:#5a3e8a;color:#fff;padding:8px 12px;display:flex;align-items:center;justify-content:space-between;cursor:pointer}
+.list-card-title{font-size:14px;font-weight:bold}
+.list-card-meta{font-size:12px;color:#ccc}
+.list-card-body{display:none;overflow-x:auto}
+.list-card-body.open{display:block}
+.obs-table{width:100%;border-collapse:collapse;font-size:11px;min-width:800px}
+.obs-table th{background:#5a3e8a;color:#fff;padding:5px 3px;border:1px solid #9b7ec8;white-space:nowrap;text-align:center;font-size:10px}
+.obs-table td{padding:3px 4px;border:1px solid #ddd;vertical-align:top;text-align:center;font-size:11px}
+.obs-table tr:nth-child(even) td{background:#faf8ff}
+.action-bar{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap;align-items:center}
+.count-badge{background:#5a3e8a;color:#fff;padding:4px 10px;border-radius:12px;font-size:13px}
+.edit-btn{background:#3498db;color:#fff;border:none;border-radius:3px;padding:3px 8px;cursor:pointer;font-size:12px}
+.del-btn{background:#e74c3c;color:#fff;border:none;border-radius:3px;padding:3px 8px;cursor:pointer;font-size:12px}
+/* 台帳モーダル */
+/* 写真エリア */
+.photo-area{padding:10px;border-top:1px solid #d0c8e8;margin-top:6px}
+.photo-area-title{font-size:12px;font-weight:bold;color:#5a3e8a;margin-bottom:8px}
+.photo-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px;margin-bottom:8px}
+.photo-card{position:relative;border-radius:6px;overflow:hidden;background:#ede8f5;border:1px solid #c0aee8}
+.photo-card img{width:100%;aspect-ratio:4/3;object-fit:cover;display:block;cursor:pointer}
+.photo-card .photo-caption{font-size:11px;padding:3px 5px;background:rgba(0,0,0,0.55);color:#fff;position:absolute;bottom:0;left:0;right:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.photo-card .photo-del{position:absolute;top:3px;right:3px;background:rgba(231,76,60,0.85);color:#fff;border:none;border-radius:3px;padding:1px 6px;font-size:12px;cursor:pointer}
+.photo-card .photo-edit-btn{position:absolute;top:3px;left:3px;background:rgba(90,62,138,0.85);color:#fff;border:none;border-radius:3px;padding:1px 6px;font-size:12px;cursor:pointer}
+.photo-add-btns{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:2px}
+.photo-add-btn{background:#fff;border:2px dashed #5a3e8a;border-radius:6px;color:#5a3e8a;font-size:13px;font-weight:bold;padding:8px;width:100%;cursor:pointer}
+.photo-add-btn:hover{background:#f0ebfa}
+.photo-input{display:none}
+/* 手書きモーダル */
+.draw-modal{display:none;position:fixed;top:0;left:0;right:0;bottom:0;z-index:1000;background:rgba(0,0,0,0.85);flex-direction:column}
+.draw-modal.open{display:flex}
+.draw-toolbar{background:#3d2860;padding:8px 10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.draw-toolbar label{color:#fff;font-size:12px}
+.draw-toolbar input[type=color]{width:36px;height:30px;border:none;border-radius:4px;padding:0;cursor:pointer}
+.draw-toolbar input[type=range]{width:80px}
+.draw-canvas-wrap{flex:1;overflow:hidden;display:flex;align-items:center;justify-content:center;background:#222}
+#drawCanvas{touch-action:none;cursor:crosshair;max-width:100%;max-height:100%}
+.draw-actions{background:#3d2860;padding:8px 10px;display:flex;gap:8px;justify-content:flex-end}
+.ledger-modal{display:none;position:fixed;top:0;left:0;right:0;bottom:0;z-index:999;background:rgba(0,0,0,0.7);flex-direction:column}
+.ledger-modal.open{display:flex}
+.ledger-modal-bar{background:#3d2860;padding:8px 12px;display:flex;gap:8px;align-items:center}
+.ledger-modal-bar span{color:#fff;font-size:14px;font-weight:bold;flex:1}
+.ledger-modal-body{flex:1;overflow-y:auto;background:#ddd;padding:10px}
+.ledger-page{background:#fff;max-width:900px;margin:0 auto 16px;padding:16px}
+.ledger-title{font-size:18px;font-weight:bold;text-align:center;margin-bottom:6px;border-bottom:2px solid #333;padding-bottom:4px}
+.ledger-meta{font-size:12px;margin-bottom:8px}
+.ledger-obs-table{width:100%;border-collapse:collapse;font-size:10px}
+.ledger-obs-table th{background:#333;color:#fff;padding:4px 2px;border:1px solid #666;text-align:center;white-space:nowrap;font-size:9px}
+.ledger-obs-table td{padding:3px 3px;border:1px solid #ccc;vertical-align:middle;text-align:center;height:20px;font-size:9px}
+.ledger-obs-table tr:nth-child(odd) td{background:#fafafa}
+.ledger-note{font-size:9px;color:#444;margin-top:6px;border-top:1px solid #ddd;padding-top:4px}
+@media print{
+  header,.tabs,.panel,.action-bar,.ledger-modal-bar{display:none!important}
+  .ledger-modal{position:static!important;background:none!important;display:block!important}
+  .ledger-modal-body{overflow:visible!important;background:none!important;padding:0!important}
+  .ledger-page{page-break-after:always;margin:0;padding:10px}
+}
+/* ===== 土色ピッカー（Hue / Value-Chroma） ===== */
+.color-pick-btn{width:100%;padding:8px 6px;font-size:14px;font-weight:bold;color:#5a3e8a;background:#fff;border:1px solid #c9bde4;border-radius:6px;cursor:pointer;text-align:center;min-height:36px}
+.color-pick-btn:active{background:#f0ebfa}
+.color-modal{display:none;position:fixed;inset:0;z-index:1200;background:rgba(0,0,0,0.6);align-items:center;justify-content:center;padding:10px}
+.color-modal.open{display:flex}
+.color-modal-box{background:#fff;border-radius:10px;max-width:640px;width:100%;max-height:88vh;display:flex;flex-direction:column;overflow:hidden}
+.color-modal-bar{background:#5a3e8a;color:#fff;padding:10px 14px;display:flex;align-items:center;gap:10px}
+.color-modal-bar .cm-title{flex:1;font-weight:bold;font-size:15px}
+.color-modal-bar .cm-close{background:rgba(255,255,255,.2);color:#fff;border:none;border-radius:6px;padding:6px 12px;font-size:14px;cursor:pointer}
+.color-modal-body{padding:12px;overflow:auto}
+.hue-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.hue-cell{padding:12px 4px;font-size:15px;font-weight:bold;border:1px solid #c9bde4;border-radius:6px;background:#f7f4fc;color:#3a2a5a;cursor:pointer;text-align:center}
+.hue-cell.sel{background:#5a3e8a;color:#fff;border-color:#5a3e8a}
+.vc-hue-line{font-size:13px;color:#555;margin-bottom:8px}
+.vc-hue-line b{color:#5a3e8a;font-size:16px}
+.vc-hue-line button{margin-left:8px;font-size:12px;padding:3px 8px;border:1px solid #c9bde4;border-radius:5px;background:#fff;color:#5a3e8a;cursor:pointer}
+table.vc-grid{border-collapse:collapse;width:100%}
+table.vc-grid th{background:#ede8f5;color:#5a3e8a;font-size:12px;padding:4px;border:1px solid #d5cde8}
+table.vc-grid td{border:1px solid #d5cde8;padding:0;text-align:center;vertical-align:middle}
+.vc-cell{width:100%;min-height:44px;padding:4px 2px;border:none;background:transparent;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px}
+.vc-cell .vc-code{font-size:12px;font-weight:bold;color:#123}
+.vc-cell .vc-name{font-size:10px;color:#556;line-height:1.1}
+.vc-cell.sel{outline:3px solid #e67e22;outline-offset:-3px}
+.vc-empty{background:repeating-linear-gradient(45deg,#f4f4f4,#f4f4f4 4px,#eaeaea 4px,#eaeaea 8px)}
+.mini-swatch{width:16px;height:16px;border-radius:3px;border:1px solid #bbb;display:inline-block;vertical-align:middle;margin-right:5px;flex:none}
+</style>
+</head>
+<body>
+<script src="common.js"></script>
+<header>
+  <h1>📋 土層観察表（江戸） <span style="font-size:12px;font-weight:400;color:#d6c8f0">ver.3.50</span></h1>
+  <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px">
+    <div class="header-btns">
+      <button class="btn btn-white" onclick="saveJSON()">JSON保存</button>
+      <button class="btn btn-white" onclick="loadJSON()">JSON読込</button>
+      <button class="btn btn-white" onclick="switchToStd()">🔀 モード</button>
+      <input type="file" id="jsonFileInput" accept=".json" style="display:none" onchange="loadJSONFile(event)">
+    </div>
+    <div id="autoSaveStatus" style="font-size:11px;color:#ccc">自動保存：未保存</div>
+  </div>
+</header>
+
+<!-- 現場名・ページ数バー -->
+<div style="background:#2d1f45;padding:8px 12px;display:flex;gap:8px;align-items:center;border-bottom:1px solid #5a3e8a">
+  <div style="display:flex;align-items:center;gap:6px;flex:1">
+    <label style="font-size:12px;color:#b39ddb;white-space:nowrap;font-weight:bold">現場名</label>
+    <input type="text" id="genbaName" placeholder="例：千代田区〇〇遺跡" style="flex:1;padding:6px 8px;font-size:13px;border:1px solid #5a3e8a;border-radius:4px;background:#1a0f2e;color:#fff">
+  </div>
+  <div style="display:flex;align-items:center;gap:6px">
+    <label style="font-size:12px;color:#b39ddb;white-space:nowrap;font-weight:bold">ページ</label>
+    <select id="pageNum" style="padding:6px 8px;font-size:13px;border:1px solid #5a3e8a;border-radius:4px;background:#1a0f2e;color:#fff;width:60px">
+      <option value="">-</option>
+      <option value="1">1</option>
+      <option value="2">2</option>
+      <option value="3">3</option>
+      <option value="4">4</option>
+      <option value="5">5</option>
+      <option value="6">6</option>
+      <option value="7">7</option>
+      <option value="8">8</option>
+      <option value="9">9</option>
+      <option value="10">10</option>
+    </select>
+  </div>
+</div>
+
+<div class="tabs">
+  <div class="tab active" onclick="switchTab('input')">入力</div>
+  <div class="tab" onclick="switchTab('list')">一覧 (<span id="countBadge">0</span>)</div>
+</div>
+
+<!-- 入力タブ -->
+<div class="panel active" id="panel-input">
+  <!-- 凡例 -->
+  <div class="legend-box">
+    <strong>【混入量の凡例】</strong>
+    <div class="legend-row">
+      <span class="legend-item">●　非常に多く含む（51%〜）</span>
+      <span class="legend-item">◎　多量に含む（21〜50%）</span>
+      <span class="legend-item">○　含む（6〜20%）</span>
+      <span class="legend-item">▲　少量含む（3〜5%）</span>
+      <span class="legend-item">△　微量含む（1〜2%）</span>
+    </div>
+    <div style="margin-top:4px"><strong>【粘性・締まり】</strong>　◎ 強い　○ 普通　△ やや弱い　× なし</div>
+  </div>
+
+  <div class="meta-grid">
+    <div class="meta-group">
+      <label>遺構</label>
+      <select id="ikoNum"></select>
+    </div>
+    <div class="meta-group">
+      <label>セクション</label>
+      <select id="section"></select>
+    </div>
+    <div class="meta-group">
+      <label>備考（任意）</label>
+      <input type="text" id="metaBiko" placeholder="調査区名など">
+    </div>
+  </div>
+
+  <div id="edoAkArea" style="margin-bottom:10px"></div>
+  <div id="layerCards"></div>
+  <button class="add-layer-btn" onclick="addLayer()">＋ 層を追加</button>
+
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:4px">
+    <button class="btn btn-green" onclick="saveRecord()" style="padding:12px;font-size:14px">💾 保存する</button>
+    <button class="btn btn-gray" onclick="resetForm()" style="padding:12px;font-size:14px">リセット</button>
+  </div>
+  <p style="color:#888;font-size:12px;margin-top:6px;text-align:center">保存しないと入力内容は消えます</p>
+</div>
+
+<!-- 一覧タブ -->
+<div class="panel" id="panel-list">
+  <div class="action-bar">
+    <span class="count-badge" id="listCount">0件</span>
+    <button class="btn btn-orange" onclick="openLedger()">🖨 台帳出力</button>
+    <button class="btn btn-white" onclick="exportCSV()" style="border:1px solid #ccc">📥 CSV出力</button>
+    <button class="btn btn-orange" onclick="exportFormCSV()">📋 フォーム用CSV</button>
+    <button class="btn btn-red" onclick="resetAutoSave()">🔄 自動保存リセット</button>
+  </div>
+  <div id="recordList"></div>
+</div>
+
+<!-- 台帳モーダル -->
+<div class="ledger-modal" id="ledgerModal">
+  <div class="ledger-modal-bar">
+    <span>🖨 土層観察表（江戸）プレビュー</span>
+    <button class="btn btn-white" onclick="window.print()" style="padding:6px 14px">印刷 / PDF保存</button>
+    <button class="btn btn-gray" onclick="closeLedger()" style="padding:6px 14px">閉じる</button>
+  </div>
+  <div class="ledger-modal-body" id="ledgerBody"></div>
+</div>
+
+<script>
+// ===== 土色マスタ（389件）=====
+const COLOR_RAW = [
+["7.5R7/1","明赤灰"],["7.5R6/1","赤灰"],["7.5R5/1","赤灰"],["7.5R4/1","暗赤杯"],["7.5R3/1","暗赤杯"],["7.5R2/1","赤黒"],["7.5R1.7/1","赤黒"],["7.5R6/2","灰赤"],["7.5R5/2","灰赤"],["7.5R4/2","灰赤"],["7.5R3/2","暗赤褐"],["7.5R2/2","極暗赤褐"],["7.5R5/3","にぶい赤褐"],["7.5R4/3","にぶい赤褐"],["7.5R3/3","暗赤褐"],["7.5R2/3","極暗赤褐"],["7.5R4/4","にぶい赤"],["7.5R3/4","暗赤"],["7.5R4/6","赤"],["7.5R3/6","暗赤"],["7.5R4/8","赤"],
+["10R7/1","明赤灰"],["10R6/1","赤灰"],["10R5/1","赤灰"],["10R4/1","暗赤灰"],["10R3/1","暗赤灰"],["10R2/1","赤黒"],["10R1.7/1","赤黒"],["10R6/2","灰赤"],["10R5/2","灰赤"],["10R4/2","灰赤"],["10R3/2","暗赤褐"],["10R2/2","極暗赤褐"],["10R6/3","にぶい赤褐"],["10R5/3","赤褐"],["10R4/3","赤褐"],["10R3/3","暗赤褐"],["10R2/3","極暗赤褐"],["10R6/4","にぶい赤褐"],["10R5/4","赤褐"],["10R4/4","赤褐"],["10R3/4","暗赤"],["10R6/6","赤橙"],["10R5/6","赤"],["10R4/6","赤"],["10R3/6","暗赤"],["10R6/8","赤橙"],["10R5/8","赤"],["10R4/8","赤"],
+["2.5YR7/1","明赤灰"],["2.5YR6/1","赤灰"],["2.5YR5/1","赤灰"],["2.5YR4/1","赤灰"],["2.5YR3/1","暗赤灰"],["2.5YR2/1","赤黒"],["2.5YR1.7/1","赤黒"],["2.5YR7/2","明赤灰"],["2.5YR6/2","灰赤"],["2.5YR5/2","灰赤"],["2.5YR4/2","灰赤"],["2.5YR3/2","暗赤褐"],["2.5YR2/2","極暗赤褐"],["2.5YR7/3","淡赤橙"],["2.5YR6/3","にぶい橙"],["2.5YR5/3","にぶい赤褐"],["2.5YR4/3","にぶい赤褐"],["2.5YR3/3","暗赤褐"],["2.5YR2/3","極暗赤褐"],["2.5YR7/4","淡赤橙"],["2.5YR6/4","にぶい橙"],["2.5YR5/4","にぶい赤褐"],["2.5YR4/4","にぶい赤褐"],["2.5YR3/4","暗赤褐"],["2.5YR2/4","極暗赤褐"],["2.5YR7/6","橙"],["2.5YR6/6","橙"],["2.5YR5/6","明赤褐"],["2.5YR4/6","赤褐"],["2.5YR3/6","暗赤褐"],["2.5YR7/8","橙"],["2.5YR6/8","橙"],["2.5YR5/8","明赤褐"],["2.5YR4/8","赤褐"],
+["5YR8/1","灰白"],["5YR7/1","明褐灰"],["5YR6/1","褐灰"],["5YR5/1","褐灰"],["5YR4/1","褐灰"],["5YR3/1","黒褐"],["5YR2/1","黒褐"],["5YR1.7/1","黒"],["5YR8/2","灰白"],["5YR7/2","明褐灰"],["5YR6/2","灰褐"],["5YR5/2","灰褐"],["5YR4/2","灰褐"],["5YR3/2","暗赤褐"],["5YR2/2","黒褐"],["5YR8/3","淡橙"],["5YR7/3","にぶい橙"],["5YR6/3","にぶい橙"],["5YR5/3","にぶい赤褐"],["5YR4/3","にぶい赤褐"],["5YR3/3","暗赤褐"],["5YR2/3","極暗赤褐"],["5YR8/4","淡橙"],["5YR7/4","にぶい橙"],["5YR6/4","にぶい橙"],["5YR5/4","にぶい赤褐"],["5YR4/4","にぶい赤褐"],["5YR3/4","暗赤褐"],["5YR2/4","極暗赤褐"],["5YR7/6","橙"],["5YR6/6","橙"],["5YR5/6","明赤褐"],["5YR4/6","赤褐"],["5YR3/6","暗赤褐"],["5YR7/8","橙"],["5YR6/8","橙"],["5YR5/8","明赤褐"],["5YR4/8","赤褐"],
+["7.5YR8/1","灰白"],["7.5YR7/1","明褐灰"],["7.5YR6/1","褐灰"],["7.5YR5/1","褐灰"],["7.5YR4/1","褐灰"],["7.5YR3/1","黒褐"],["7.5YR2/1","黒"],["7.5YR1.7/1","黒"],["7.5YR8/2","灰白"],["7.5YR7/2","明褐灰"],["7.5YR6/2","灰褐"],["7.5YR5/2","灰褐"],["7.5YR4/2","灰褐"],["7.5YR3/2","黒褐"],["7.5YR2/2","黒褐"],["7.5YR8/3","浅黄橙"],["7.5YR7/3","にぶい橙"],["7.5YR6/3","にぶい褐"],["7.5YR5/3","にぶい褐"],["7.5YR4/3","褐"],["7.5YR3/3","暗褐"],["7.5YR2/3","極暗褐"],["7.5YR8/4","浅黄橙"],["7.5YR7/4","にぶい橙"],["7.5YR6/4","にぶい橙"],["7.5YR5/4","にぶい褐"],["7.5YR4/4","褐"],["7.5YR3/4","暗褐"],["7.5YR8/6","浅黄橙"],["7.5YR7/6","橙"],["7.5YR6/6","橙"],["7.5YR5/6","明褐"],["7.5YR4/6","褐"],["7.5YR8/8","黄橙"],["7.5YR7/8","黄橙"],["7.5YR6/8","橙"],["7.5YR5/8","明褐"],
+["10YR8/1","灰白"],["10YR7/1","灰白"],["10YR6/1","褐灰"],["10YR5/1","褐灰"],["10YR4/1","褐灰"],["10YR3/1","黒褐"],["10YR2/1","黒"],["10YR1.7/1","黒"],["10YR8/2","灰白"],["10YR7/2","にぶい黄橙"],["10YR6/2","灰黄褐"],["10YR5/2","灰黄褐"],["10YR4/2","灰黄褐"],["10YR3/2","黒褐"],["10YR2/2","黒褐"],["10YR8/3","浅黄橙"],["10YR7/3","にぶい黄橙"],["10YR6/3","にぶい黄橙"],["10YR5/3","にぶい黄褐"],["10YR4/3","にぶい黄褐"],["10YR3/3","暗褐"],["10YR2/3","黒褐"],["10YR8/4","浅黄橙"],["10YR7/4","にぶい黄橙"],["10YR6/4","にぶい黄橙"],["10YR5/4","にぶい黄褐"],["10YR4/4","褐"],["10YR3/4","暗褐"],["10YR8/6","黄橙"],["10YR7/6","明黄褐"],["10YR6/6","明黄褐"],["10YR5/6","黄褐"],["10YR4/6","褐"],["10YR8/8","黄橙"],["10YR7/8","黄橙"],["10YR6/8","明黄褐"],["10YR5/8","黄褐"],
+["2.5Y8/1","灰白"],["2.5Y7/1","灰白"],["2.5Y6/1","黄灰"],["2.5Y5/1","黄灰"],["2.5Y4/1","黄灰"],["2.5Y3/1","黒褐"],["2.5Y2/1","黒"],["2.5Y8/2","灰白"],["2.5Y7/2","灰黄"],["2.5Y6/2","灰黄"],["2.5Y5/2","暗灰黄"],["2.5Y4/2","暗灰黄"],["2.5Y3/2","黒褐"],["2.5Y8/3","淡黄"],["2.5Y7/3","浅黄"],["2.5Y6/3","にぶい黄"],["2.5Y5/3","黄褐"],["2.5Y4/3","オリーブ褐"],["2.5Y3/3","暗オリーブ褐"],["2.5Y8/4","淡黄"],["2.5Y7/4","浅黄"],["2.5Y6/4","にぶい黄"],["2.5Y5/4","黄褐"],["2.5Y4/4","オリーブ褐"],["2.5Y8/6","黄"],["2.5Y7/6","明黄褐"],["2.5Y6/6","明黄褐"],["2.5Y5/6","黄褐"],["2.5Y4/6","オリーブ褐"],["2.5Y8/8","黄"],["2.5Y7/8","黄"],["2.5Y6/8","明黄褐"],
+["5Y8/1","灰白"],["5Y7/1","灰白"],["5Y6/1","灰"],["5Y5/1","灰"],["5Y4/1","灰"],["5Y3/1","オリーブ黒"],["5Y2/1","黒"],["5Y8/2","灰白"],["5Y7/2","灰白"],["5Y6/2","灰オリーブ"],["5Y5/2","灰オリーブ"],["5Y4/2","灰オリーブ"],["5Y3/2","オリーブ黒"],["5Y2/2","オリーブ黒"],["5Y8/3","淡黄"],["5Y7/3","浅黄"],["5Y6/3","オリーブ黄"],["5Y5/3","灰オリーブ"],["5Y4/3","暗オリーブ"],["5Y8/4","淡黄"],["5Y7/4","浅黄"],["5Y6/4","オリーブ黄"],["5Y5/4","オリーブ"],["5Y4/4","暗オリーブ"],["5Y8/6","黄"],["5Y7/6","黄"],["5Y6/6","オリーブ"],["5Y5/6","オリーブ"],["5Y8/8","黄"],["5Y7/8","黄"],["5Y6/8","オリーブ"],
+["7.5Y8/1","灰白"],["7.5Y7/1","灰白"],["7.5Y6/1","灰"],["7.5Y5/1","灰"],["7.5Y4/1","灰"],["7.5Y3/1","オリーブ黒"],["7.5Y2/1","黒"],["7.5Y8/2","灰白"],["7.5Y7/2","灰白"],["7.5Y6/2","灰オリーブ"],["7.5Y5/2","灰オリーブ"],["7.5Y4/2","灰オリーブ"],["7.5Y3/2","オリーブ黒"],["7.5Y2/2","オリーブ黒"],["7.5Y8/3","淡黄"],["7.5Y7/3","浅黄"],["7.5Y6/3","オリーブ黄"],["7.5Y5/3","灰オリーブ"],["7.5Y4/3","暗オリーブ"],
+["10Y8/1","灰白"],["10Y7/1","灰白"],["10Y6/1","灰"],["10Y5/1","灰"],["10Y4/1","灰"],["10Y3/1","オリーブ黒"],["10Y2/1","黒"],["10Y8/2","灰白"],["10Y7/2","灰白"],["10Y6/2","オリーブ灰"],["10Y5/2","オリーブ灰"],["10Y4/2","オリーブ灰"],["10Y3/2","オリーブ黒"],
+["N8/0","灰白"],["N7/0","灰白"],["N6/0","灰"],["N5/0","灰"],["N4/0","灰"],["N3/0","暗灰"],["N2/0","黒"],["N1.5/0","黒"],
+["2.5GY8/1","灰白"],["2.5GY7/1","明オリーブ灰"],["2.5GY6/1","オリーブ灰"],["2.5GY5/1","オリーブ灰"],["2.5GY4/1","暗オリーブ灰"],["2.5GY3/1","暗オリーブ灰"],["2.5GY2/1","黒"],
+["5GY8/1","灰白"],["5GY7/1","明オリーブ灰"],["5GY6/1","オリーブ灰"],["5GY5/1","オリーブ灰"],["5GY4/1","暗オリーブ灰"],["5GY3/1","暗オリーブ灰"],["5GY2/1","オリーブ黒"],
+["7.5GY8/1","明緑灰"],["7.5GY7/1","明緑灰"],["7.5GY6/1","緑灰"],["7.5GY5/1","緑灰"],["7.5GY4/1","暗緑灰"],["7.5GY3/1","暗緑灰"],["7.5GY2/1","緑黒"],
+["10GY8/1","明緑灰"],["10GY7/1","明緑灰"],["10GY6/1","緑灰"],["10GY5/1","緑灰"],["10GY4/1","暗緑灰"],["10GY3/1","暗緑灰"],["10GY2/1","緑黒"],
+["5G7/1","明緑灰"],["5G6/1","緑灰"],["5G5/1","緑灰"],["5G4/1","暗緑灰"],["5G3/1","暗緑灰"],["5G2/1","緑黒"],["5G1.7/1","緑黒"],
+["10G7/1","明緑灰"],["10G6/1","緑灰"],["10G5/1","緑灰"],["10G4/1","暗緑灰"],["10G3/1","暗緑灰"],["10G2/1","緑黒"],["10G1.7/1","緑黒"],
+["5BG7/1","明青灰"],["5BG6/1","青灰"],["5BG5/1","青灰"],["5BG4/1","暗青灰"],["5BG3/1","暗青灰"],["5BG2/1","青黒"],["5BG1.7/1","青黒"],
+["10BG7/1","明青灰"],["10BG6/1","青灰"],["10BG5/1","青灰"],["10BG4/1","暗青灰"],["10BG3/1","暗青灰"],["10BG2/1","青黒"],["10BG1.7/1","青黒"],
+["5B7/1","明青灰"],["5B6/1","青灰"],["5B5/1","青灰"],["5B4/1","暗青灰"],["5B3/1","暗青灰"],["5B2/1","青黒"],["5B1.7/1","青黒"],
+["5PB7/1","明青灰"],["5PB6/1","青灰"],["5PB5/1","青灰"],["5PB4/1","暗青灰"],["5PB3/1","暗青灰"],["5PB2/1","青黒"],["5PB1.7/1","青黒"],
+["5P7/1","明紫灰"],["5P6/1","紫灰"],["5P5/1","紫灰"],["5P4/1","暗紫灰"],["5P3/1","暗紫灰"],["5P2/1","紫黒"],["5P1.7/1","紫黒"],
+["5RP7/1","明紫灰"],["5RP6/1","紫灰"],["5RP5/1","紫灰"],["5RP4/1","暗紫灰"],["5RP3/1","暗紫灰"],["5RP2/1","紫黒"],["5RP1.7/1","紫黒"],
+["5R7/1","明赤灰"],["5R6/1","赤灰"],["5R5/1","赤灰"],["5R4/1","暗赤灰"],["5R3/1","暗赤灰"],["5R2/1","赤黒"],["5R1.7/1","赤黒"]
+];
+const COLOR_MASTER = {};
+COLOR_RAW.forEach(([code,name])=>{ COLOR_MASTER[code]=name; });
+const COLOR_HEX = {"7.5R7/1":"#B6ADAB","7.5R6/1":"#9D9291","7.5R5/1":"#827877","7.5R4/1":"#6A5E5C","7.5R3/1":"#524443","7.5R2/1":"#392D2C","7.5R1.7/1":"#322626","7.5R6/2":"#A6908C","7.5R5/2":"#8C7572","7.5R4/2":"#735B58","7.5R3/2":"#5A413F","7.5R2/2":"#402A2A","7.5R5/3":"#95726D","7.5R4/3":"#7B5853","7.5R3/3":"#623E3A","7.5R2/3":"#462727","7.5R4/4":"#83544F","7.5R3/4":"#683B36","7.5R4/6":"#904E46","7.5R3/6":"#74342F","7.5R4/8":"#9C463D","10R7/1":"#B7ADAB","10R6/1":"#9D9290","10R5/1":"#827876","10R4/1":"#6A5E5B","10R3/1":"#514441","10R2/1":"#382D2B","10R1.7/1":"#322625","10R6/2":"#A79089","10R5/2":"#8C7570","10R4/2":"#735B55","10R3/2":"#5A413D","10R2/2":"#3F2A28","10R6/3":"#B08D83","10R5/3":"#957369","10R4/3":"#7B5850","10R3/3":"#613E38","10R2/3":"#462724","10R6/4":"#B88A7C","10R5/4":"#9C7063","10R4/4":"#83554A","10R3/4":"#673B33","10R6/6":"#C68570","10R5/6":"#AB6A56","10R4/6":"#8F4F3E","10R3/6":"#733529","10R6/8":"#D37F63","10R5/8":"#B86348","10R4/8":"#9A4832","2.5YR7/1":"#B8ADA9","2.5YR6/1":"#9E928D","2.5YR5/1":"#837873","2.5YR4/1":"#6A5E59","2.5YR3/1":"#514440","2.5YR2/1":"#372D2A","2.5YR1.7/1":"#312724","2.5YR7/2":"#C1ABA1","2.5YR6/2":"#A79086","2.5YR5/2":"#8C766D","2.5YR4/2":"#735B53","2.5YR3/2":"#59423A","2.5YR2/2":"#3F2B26","2.5YR7/3":"#CAA899","2.5YR6/3":"#AF8E7F","2.5YR5/3":"#947366","2.5YR4/3":"#7B594C","2.5YR3/3":"#603F34","2.5YR2/3":"#452821","2.5YR7/4":"#D2A691","2.5YR6/4":"#B68B77","2.5YR5/4":"#9B715E","2.5YR4/4":"#815645","2.5YR3/4":"#663D2E","2.5YR2/4":"#4A251C","2.5YR7/6":"#E1A180","2.5YR6/6":"#C58668","2.5YR5/6":"#A96B4F","2.5YR4/6":"#8C5137","2.5YR3/6":"#703720","2.5YR7/8":"#EE9B70","2.5YR6/8":"#D18158","2.5YR5/8":"#B4663D","2.5YR4/8":"#964C26","5YR8/1":"#D1C9C2","5YR7/1":"#B8ADA6","5YR6/1":"#9E938B","5YR5/1":"#837872","5YR4/1":"#695E58","5YR3/1":"#51453F","5YR2/1":"#372E2A","5YR1.7/1":"#302723","5YR8/2":"#DBC6B8","5YR7/2":"#C1AB9D","5YR6/2":"#A69083","5YR5/2":"#8B766A","5YR4/2":"#725C50","5YR3/2":"#584338","5YR2/2":"#3E2B24","5YR8/3":"#E4C4AE","5YR7/3":"#C8A995","5YR6/3":"#AE8F7B","5YR5/3":"#937462","5YR4/3":"#795A48","5YR3/3":"#5E4131","5YR2/3":"#43291D","5YR8/4":"#ECC2A4","5YR7/4":"#D0A78B","5YR6/4":"#B48C72","5YR5/4":"#997259","5YR4/4":"#7F583F","5YR3/4":"#633F2A","5YR2/4":"#482716","5YR7/6":"#DDA378","5YR6/6":"#C1885F","5YR5/6":"#A56E46","5YR4/6":"#89542F","5YR3/6":"#6C3A18","5YR7/8":"#E99F65","5YR6/8":"#CC844B","5YR5/8":"#AF6932","5YR4/8":"#91501B","7.5YR8/1":"#D2C9BF","7.5YR7/1":"#B8AEA4","7.5YR6/1":"#9D938A","7.5YR5/1":"#827971","7.5YR4/1":"#695F57","7.5YR3/1":"#50453E","7.5YR2/1":"#362E28","7.5YR1.7/1":"#2F2722","7.5YR8/2":"#DAC7B5","7.5YR7/2":"#C0AC9B","7.5YR6/2":"#A59181","7.5YR5/2":"#8A7768","7.5YR4/2":"#715D4E","7.5YR3/2":"#564436","7.5YR2/2":"#3C2C22","7.5YR8/3":"#E2C5AA","7.5YR7/3":"#C7AA91","7.5YR6/3":"#AC8F77","7.5YR5/3":"#91755E","7.5YR4/3":"#775B44","7.5YR3/3":"#5B422E","7.5YR2/3":"#412B1A","7.5YR8/4":"#E8C49F","7.5YR7/4":"#CDA886","7.5YR6/4":"#B28E6E","7.5YR5/4":"#977354","7.5YR4/4":"#7D593A","7.5YR3/4":"#604026","7.5YR8/6":"#F5C08A","7.5YR7/6":"#D9A571","7.5YR6/6":"#BD8A58","7.5YR5/6":"#A2703F","7.5YR4/6":"#855628","7.5YR8/8":"#FFBD72","7.5YR7/8":"#E3A25B","7.5YR6/8":"#C78742","7.5YR5/8":"#AA6D27","10YR8/1":"#D1C9BC","10YR7/1":"#B6AEA3","10YR6/1":"#9C9388","10YR5/1":"#81796F","10YR4/1":"#685F55","10YR3/1":"#4E463D","10YR2/1":"#352E28","10YR1.7/1":"#2E2821","10YR8/2":"#D8C8B1","10YR7/2":"#BDAD97","10YR6/2":"#A3927E","10YR5/2":"#887865","10YR4/2":"#6E5E4B","10YR3/2":"#544535","10YR2/2":"#3A2D20","10YR8/3":"#DEC7A6","10YR7/3":"#C4AC8C","10YR6/3":"#A99173","10YR5/3":"#8E775A","10YR4/3":"#745C41","10YR3/3":"#58432C","10YR2/3":"#3F2C17","10YR8/4":"#E4C69A","10YR7/4":"#C9AB81","10YR6/4":"#AE9068","10YR5/4":"#93754F","10YR4/4":"#795B36","10YR3/4":"#5C4222","10YR8/6":"#EFC382","10YR7/6":"#D3A869","10YR6/6":"#B88D51","10YR5/6":"#9C7337","10YR4/6":"#805921","10YR8/8":"#F8C169","10YR7/8":"#DBA651","10YR6/8":"#BF8B37","10YR5/8":"#A3711C","2.5Y8/1":"#D0CABA","2.5Y7/1":"#B4AFA1","2.5Y6/1":"#9A9487","2.5Y5/1":"#807A6E","2.5Y4/1":"#666054","2.5Y3/1":"#4C473D","2.5Y2/1":"#332F28","2.5Y8/2":"#D5C9AE","2.5Y7/2":"#BAAE95","2.5Y6/2":"#A0937C","2.5Y5/2":"#867963","2.5Y4/2":"#6C5F4A","2.5Y3/2":"#514634","2.5Y8/3":"#DAC8A2","2.5Y7/3":"#C0AD89","2.5Y6/3":"#A59370","2.5Y5/3":"#8A7858","2.5Y4/3":"#705E3E","2.5Y3/3":"#55452A","2.5Y8/4":"#DFC896","2.5Y7/4":"#C5AD7D","2.5Y6/4":"#A99264","2.5Y5/4":"#8F774B","2.5Y4/4":"#745D33","2.5Y8/6":"#E8C67C","2.5Y7/6":"#CDAB64","2.5Y6/6":"#B1904A","2.5Y5/6":"#967631","2.5Y4/6":"#795C1B","2.5Y8/8":"#EFC562","2.5Y7/8":"#D3AA49","2.5Y6/8":"#B78F2D","5Y8/1":"#CFCAB9","5Y7/1":"#B4AFA0","5Y6/1":"#999586","5Y5/1":"#7E7A6E","5Y4/1":"#646054","5Y3/1":"#4B473D","5Y2/1":"#322F28","5Y8/2":"#D2CAAC","5Y7/2":"#B8AF94","5Y6/2":"#9D957A","5Y5/2":"#827A62","5Y4/2":"#696049","5Y3/2":"#4E4733","5Y2/2":"#362F1E","5Y8/3":"#D6CAA0","5Y7/3":"#BBAF87","5Y6/3":"#A0946E","5Y5/3":"#867A56","5Y4/3":"#6C603D","5Y8/4":"#D9CA93","5Y7/4":"#BEAF7A","5Y6/4":"#A39461","5Y5/4":"#897A49","5Y4/4":"#6F5F31","5Y8/6":"#DFCA77","5Y7/6":"#C4AE5F","5Y6/6":"#AA9345","5Y5/6":"#8F792C","5Y8/8":"#E4C95A","5Y7/8":"#C9AE42","5Y6/8":"#AE9324","7.5Y8/1":"#CDCBB9","7.5Y7/1":"#B2B0A0","7.5Y6/1":"#989586","7.5Y5/1":"#7D7B6E","7.5Y4/1":"#636155","7.5Y3/1":"#49473D","7.5Y2/1":"#31302A","7.5Y8/2":"#D0CBAC","7.5Y7/2":"#B5B093","7.5Y6/2":"#9A957A","7.5Y5/2":"#807B62","7.5Y4/2":"#666149","7.5Y3/2":"#4C4733","7.5Y2/2":"#33301F","7.5Y8/3":"#D2CB9F","7.5Y7/3":"#B7B086","7.5Y6/3":"#9D966D","7.5Y5/3":"#827B55","7.5Y4/3":"#68613C","10Y8/1":"#CCCBB8","10Y7/1":"#B1B0A1","10Y6/1":"#969586","10Y5/1":"#7C7B6F","10Y4/1":"#616156","10Y3/1":"#48483E","10Y2/1":"#30302B","10Y8/2":"#CDCCAB","10Y7/2":"#B2B193","10Y6/2":"#98967A","10Y5/2":"#7D7C62","10Y4/2":"#63624A","10Y3/2":"#494834","N8/0":"#ABABAB","N7/0":"#919191","N6/0":"#777777","N5/0":"#525252","N4/0":"#3B3B3B","N3/0":"#262626","N2/0":"#131313","N1.5/0":"#0F0F0F","2.5GY8/1":"#CBCBB8","2.5GY7/1":"#AFB0A1","2.5GY6/1":"#949688","2.5GY5/1":"#7A7C70","2.5GY4/1":"#606158","2.5GY3/1":"#474840","2.5GY2/1":"#2F302B","5GY8/1":"#C8CCBA","5GY7/1":"#AEB1A1","5GY6/1":"#939688","5GY5/1":"#797C71","5GY4/1":"#5F6259","5GY3/1":"#464841","5GY2/1":"#2F302C","7.5GY8/1":"#C5CDBD","7.5GY7/1":"#AAB2A4","7.5GY6/1":"#90978A","7.5GY5/1":"#767C72","7.5GY4/1":"#5D625B","7.5GY3/1":"#454843","7.5GY2/1":"#2E302E","10GY8/1":"#C1CEBF","10GY7/1":"#A8B2A6","10GY6/1":"#8D978D","10GY5/1":"#757D74","10GY4/1":"#5C625B","10GY3/1":"#444844","10GY2/1":"#2E302E","5G7/1":"#A5B3AA","5G6/1":"#8B9890","5G5/1":"#727D77","5G4/1":"#5A635E","5G3/1":"#424945","5G2/1":"#2C302E","5G1.7/1":"#262A28","10G7/1":"#A3B3AD","10G6/1":"#8B9793","10G5/1":"#717D79","10G4/1":"#59635F","10G3/1":"#414946","10G2/1":"#2C312F","10G1.7/1":"#252A28","5BG7/1":"#A3B3AF","5BG6/1":"#8A9895","5BG5/1":"#707D7B","5BG4/1":"#576361","5BG3/1":"#404948","5BG2/1":"#2A3130","5BG1.7/1":"#232A29","10BG7/1":"#A4B2B2","10BG6/1":"#8A9797","10BG5/1":"#6F7D7E","10BG4/1":"#576363","10BG3/1":"#3E494A","10BG2/1":"#293132","10BG1.7/1":"#222A2B","5B7/1":"#A7B1B3","5B6/1":"#8C9799","5B5/1":"#727C7F","5B4/1":"#576265","5B3/1":"#3E494C","5B2/1":"#283133","5B1.7/1":"#212A2D","5PB7/1":"#ADAFB4","5PB6/1":"#92959A","5PB5/1":"#787A81","5PB4/1":"#5D6068","5PB3/1":"#434750","5PB2/1":"#2C2F37","5PB1.7/1":"#252931","5P7/1":"#B1AEB3","5P6/1":"#97939A","5P5/1":"#7D797F","5P4/1":"#645E67","5P3/1":"#4C454F","5P2/1":"#342D37","5P1.7/1":"#2D2630","5RP7/1":"#B4ADAF","5RP6/1":"#9B9295","5RP5/1":"#81787B","5RP4/1":"#695D61","5RP3/1":"#504448","5RP2/1":"#392C32","5RP1.7/1":"#32252C","5R7/1":"#B6ADAD","5R6/1":"#9C9392","5R5/1":"#817878","5R4/1":"#6A5E5D","5R3/1":"#514444","5R2/1":"#392C2D","5R1.7/1":"#322527"};
+
+const HUES    = ['','7.5R','10R','2.5YR','5YR','7.5YR','10YR','2.5Y','5Y','7.5Y','10Y','N','2.5GY','5GY','7.5GY','10GY','5G','10G','5BG','10BG','5B','5PB','5P','5RP','5R'];
+const VALUES  = ['','1.5','1.7','2','3','4','5','6','7','8'];
+const CHROMAS = ['','1','2','3','4','5','6','7','8'];
+const MM_VALS = ['','1','2','3','4','5','6','7','8','9','10','15','20','30','40','50','100'];
+const KONKYU_ITEMS = ['ローム土','焼土','炭化物','玉砂利','礫・石片','砂','粘土','その他遺物'];   // 千代田区フォームの列順（粘土を追加）
+const KONKYU_AMT   = ['●','◎','○','▲','△','-'];
+const NENDO_SHIM   = ['◎','○','△','×'];
+
+let records = [];
+let editIndex = -1;
+let currentLayers = [];
+let layerCounter = 0;
+const openListGroups = new Set();
+
+function getColor(hue, val, chr) {
+  if (!hue || !val || !chr) return null;
+  const key = hue==='N' ? `N${val}/0` : `${hue}${val}/${chr}`;
+  return COLOR_MASTER[key] || null;
+}
+
+// ===== IndexedDB =====
+const IDB_NAME    = 'edodaicho';
+const IDB_VERSION = 1;
+const IDB_STORE   = 'data';
+let idb = null;
+
+function openIDB() {
+  return new Promise((resolve, reject) => {
+    if (idb) { resolve(idb); return; }
+    const req = indexedDB.open(IDB_NAME, IDB_VERSION);
+    req.onupgradeneeded = e => { e.target.result.createObjectStore(IDB_STORE); };
+    req.onsuccess = e => { idb = e.target.result; resolve(idb); };
+    req.onerror   = e => reject(e.target.error);
+  });
+}
+function idbSet(key, value) {
+  return openIDB().then(db => new Promise((resolve, reject) => {
+    const req = db.transaction(IDB_STORE,'readwrite').objectStore(IDB_STORE).put(value, key);
+    req.onsuccess = () => resolve();
+    req.onerror   = e => reject(e.target.error);
+  }));
+}
+function idbGet(key) {
+  return openIDB().then(db => new Promise((resolve, reject) => {
+    const req = db.transaction(IDB_STORE,'readonly').objectStore(IDB_STORE).get(key);
+    req.onsuccess = e => resolve(e.target.result);
+    req.onerror   = e => reject(e.target.error);
+  }));
+}
+function idbDelete(key) {
+  return openIDB().then(db => new Promise((resolve, reject) => {
+    const req = db.transaction(IDB_STORE,'readwrite').objectStore(IDB_STORE).delete(key);
+    req.onsuccess = () => resolve();
+    req.onerror   = e => reject(e.target.error);
+  }));
+}
+
+async function init() {
+  const ikoSel = document.getElementById('ikoNum');
+  ikoSel.innerHTML = '<option value="">--</option>';
+  for (let i=1;i<=500;i++){
+    const o=document.createElement('option');
+    o.value=`${i}S`;o.textContent=`${i}S`;
+    ikoSel.appendChild(o);
+  }
+  const secSel = document.getElementById('section');
+  secSel.innerHTML = '<option value="">--</option>';
+  for (let c=65;c<=90;c++){
+    const o=document.createElement('option');
+    o.value=String.fromCharCode(c);o.textContent=String.fromCharCode(c);
+    secSel.appendChild(o);
+  }
+
+  // IndexedDBから自動復元
+  try {
+    const [data, photos, timeStr, genba, page] = await Promise.all([
+      idbGet('edoRecords'),
+      idbGet('edoPhotos'),
+      idbGet('edoAutoSaveTime'),
+      idbGet('edoGenbaName'),
+      idbGet('edoPageNum'),
+    ]);
+    if (data && Array.isArray(data) && data.length > 0) {
+      records = data;
+      if (photos) Object.assign(groupPhotos, photos);
+      renderList();
+      updateBadge();
+      const el = document.getElementById('autoSaveStatus');
+      if (el) el.textContent = `✅ 自動保存：${timeStr||''}（復元済み）`;
+    }
+    if (genba) { const el=document.getElementById('genbaName'); if(el) el.value=genba; }
+    if (page)  { const el=document.getElementById('pageNum');   if(el) el.value=page; }
+  } catch(e) { console.warn('IndexedDB復元エラー:', e); }
+}
+
+function makeSelOpts(arr, selected='') {
+  return arr.map(v=>`<option value="${v}" ${v===selected?'selected':''}>${v||'---'}</option>`).join('');
+}
+function makeMmOpts(selected='') {
+  return MM_VALS.map(v=>`<option value="${v}" ${v===selected?'selected':''}>${v||'---'}</option>`).join('');
+}
+
+function addLayer(data) {
+  if (currentLayers.length >= 99) { alert('最大99層まで追加できます。'); return; }
+  layerCounter++;
+  const cid = layerCounter;
+  const layerNum = data?.layerNum ?? (currentLayers.length>0 ? Math.max(...currentLayers.map(l=>l.layerNum))+1 : 1);
+  currentLayers.push({layerNum, cardId: cid});
+
+  const container = document.getElementById('layerCards');
+  const card = document.createElement('div');
+  card.className='layer-card'; card.id=`layerCard_${cid}`;
+
+  const konkyu_rows = KONKYU_ITEMS.map(item => {
+    const key=encItem(item);
+    const isOther = item==='その他遺物';
+    const d = data?.konkyu?.[item]||{};
+    return `<tr>
+      <td class="item-name">${item}</td>
+      <td><select id="kmin_${cid}_${key}">${makeMmOpts(d.min||'')}</select></td>
+      <td><select id="kmax_${cid}_${key}">${makeMmOpts(d.max||'')}</select></td>
+      <td><select id="kamt_${cid}_${key}"><option value="">-</option>${KONKYU_AMT.map(s=>`<option value="${s}" ${s===(d.amt||'')?'selected':''}>${s}</option>`).join('')}</select></td>
+      ${isOther ? `<td colspan="1"><input type="text" id="ktext_${cid}" placeholder="遺物名を記入" value="${data?.otherText||''}" style="padding:2px;font-size:12px"></td>` : '<td></td>'}
+    </tr>`;
+  }).join('');
+
+  const hue_sel  = data?.hue  || '';
+  const val_sel  = data?.val  || '';
+  const chr_sel  = data?.chr  || '';
+
+  card.innerHTML = `
+    <div class="layer-header">
+      <div class="layer-header-left" onclick="toggleLayer(${cid})">
+        <span class="layer-num" id="layerNumDisp_${cid}">${layerNum}</span>
+        <span style="font-size:12px;color:#ccc;margin-right:4px">層</span>
+        <span class="layer-summary" id="layerSummary_${cid}">未入力</span>
+      </div>
+      <div style="display:flex;gap:6px;align-items:center">
+        <span class="layer-arrow open" id="layerArrow_${cid}" onclick="toggleLayer(${cid})">▶</span>
+        <button onclick="removeLayer(${cid})" style="background:rgba(231,76,60,0.8);color:#fff;border:none;border-radius:3px;padding:2px 8px;font-size:12px;cursor:pointer">✕</button>
+      </div>
+    </div>
+    <div class="layer-body open" id="layerBody_${cid}">
+      <!-- 主体土・色調 -->
+      <div style="margin-bottom:8px">
+        <div class="field-label" style="margin-bottom:4px">主体土（色調）</div>
+        <div class="row4">
+          <div class="field-group">
+            <div class="field-label">Hue</div>
+            <button type="button" class="color-pick-btn" id="hueBtn_${cid}" onclick="openHuePicker(${cid})">選択…</button>
+            <select id="hue_${cid}" onchange="updateColor(${cid})" style="display:none">${makeSelOpts(HUES, hue_sel)}</select>
+          </div>
+          <div class="field-group">
+            <div class="field-label">Value / Chroma</div>
+            <button type="button" class="color-pick-btn" id="vcBtn_${cid}" onclick="openVCPicker(${cid})">選択…</button>
+            <select id="val_${cid}" onchange="updateColor(${cid})" style="display:none">${makeSelOpts(VALUES, val_sel)}</select>
+            <select id="chr_${cid}" onchange="updateColor(${cid})" style="display:none">${makeSelOpts(CHROMAS, chr_sel)}</select>
+          </div>
+          <div class="field-group" style="grid-column:span 2">
+            <div class="field-label">→ 自動表示</div>
+            <div class="color-preview" id="colorPreview_${cid}">-</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 混入物 -->
+      <div class="konkyu-section">
+        <div class="konkyu-title">混入物（粒径mm・混入量）</div>
+        <table class="konkyu-table">
+          <thead>
+            <tr>
+              <th style="min-width:65px">混入物</th>
+              <th>粒径 最小</th>
+              <th>粒径 最大</th>
+              <th>混入量</th>
+              <th>その他遺物記入欄</th>
+            </tr>
+          </thead>
+          <tbody>${konkyu_rows}</tbody>
+        </table>
+      </div>
+
+      <!-- 粘性・締まり・備考 -->
+      <div class="row2">
+        <div class="field-group">
+          <div class="field-label">粘性</div>
+          <div class="symbol-group" id="nendo_${cid}"></div>
+        </div>
+        <div class="field-group">
+          <div class="field-label">締まり</div>
+          <div class="symbol-group" id="shime_${cid}"></div>
+        </div>
+      </div>
+      <div class="field-group" style="margin-top:6px">
+        <div class="field-label">備考</div>
+        <input type="text" id="biko_${cid}" placeholder="自由記入" value="${data?.biko||''}">
+      </div>
+    </div>
+  `;
+
+  // 粘性・締まりボタン生成
+  ['nendo','shime'].forEach(type => {
+    const wrap = card.querySelector(`#${type}_${cid}`);
+    const none = document.createElement('button');
+    none.className='sym-none selected'; none.textContent='未'; none.dataset.val='';
+    none.addEventListener('click',()=>{
+      wrap.querySelectorAll('.sym-btn,.sym-none').forEach(b=>b.classList.remove('selected'));
+      none.classList.add('selected'); updateLayerSummary(cid);
+    });
+    wrap.appendChild(none);
+    NENDO_SHIM.forEach(sym=>{
+      const btn=document.createElement('button');
+      btn.className='sym-btn'; btn.textContent=sym; btn.dataset.val=sym;
+      btn.addEventListener('click',()=>{
+        wrap.querySelectorAll('.sym-btn,.sym-none').forEach(b=>b.classList.remove('selected'));
+        btn.classList.add('selected'); updateLayerSummary(cid);
+      });
+      wrap.appendChild(btn);
+    });
+    // データがある場合はセット
+    const savedVal = data?.[type]||'';
+    if (savedVal) {
+      wrap.querySelectorAll('.sym-btn,.sym-none').forEach(b=>b.classList.remove('selected'));
+      const target = Array.from(wrap.querySelectorAll('.sym-btn')).find(b=>b.dataset.val===savedVal);
+      if (target) target.classList.add('selected');
+    }
+  });
+
+  container.appendChild(card);
+  updateColor(cid);
+  updateLayerSummary(cid);
+}
+
+// 混入物の入力欄のid用の記号。以前は文字を置き換えていたため「炭化物」と「玉砂利」、「焼土」と「粘土」が
+// 同じidになり、片方の入力がもう片方にも入っていた。項目の順番で区別する（保存データは項目名のまま）。
+function encItem(item){ return 'k' + KONKYU_ITEMS.indexOf(item); }
+
+function updateColor(cid) {
+  const hue = document.getElementById(`hue_${cid}`)?.value||'';
+  const val = document.getElementById(`val_${cid}`)?.value||'';
+  const chr = document.getElementById(`chr_${cid}`)?.value||'';
+  const name = getColor(hue,val,chr);
+  const prev = document.getElementById(`colorPreview_${cid}`);
+  if (!prev) return;
+  const code = hue&&val&&chr ? (hue==='N'?`N${val}/`:`${hue}${val}/${chr}`) : '';
+  const hex = hue&&val ? (hue==='N'?COLOR_HEX['N'+val+'/0']:COLOR_HEX[hue+val+'/'+chr]) : null;
+  const chip = hex ? `<span class="mini-swatch" style="background:${(typeof _mute==='function'?_mute(hex,hue,chr):hex)}"></span>` : '';
+  if (name) {
+    prev.innerHTML = `${chip}${name}（${code}）`;
+    prev.style.color = '#2c5f8a';
+  } else if (code) {
+    prev.innerHTML = `${chip}${code}（未登録）`;
+    prev.style.color = '#aaa';
+  } else {
+    prev.innerHTML = '-';
+    prev.style.color = '#aaa';
+  }
+  updateLayerSummary(cid);
+  if (typeof syncLayerColorButtons === 'function') syncLayerColorButtons(cid);
+}
+
+function getSelectedSym(containerId) {
+  const wrap=document.getElementById(containerId);
+  if(!wrap) return '';
+  const sel=wrap.querySelector('.sym-btn.selected');
+  return sel?sel.dataset.val:'';
+}
+
+function updateLayerSummary(cid) {
+  const hue=document.getElementById(`hue_${cid}`)?.value||'';
+  const val=document.getElementById(`val_${cid}`)?.value||'';
+  const chr=document.getElementById(`chr_${cid}`)?.value||'';
+  const name=getColor(hue,val,chr);
+  const nendo=getSelectedSym(`nendo_${cid}`);
+  const shime=getSelectedSym(`shime_${cid}`);
+  const parts=[];
+  if(name) parts.push(name);
+  else if(hue&&val&&chr) parts.push(`${hue}${val}/${chr}`);
+  if(nendo) parts.push(`粘${nendo}`);
+  if(shime) parts.push(`締${shime}`);
+  const s=document.getElementById(`layerSummary_${cid}`);
+  if(s) s.textContent=parts.length?parts.join(' / '):'未入力';
+}
+
+function toggleLayer(cid) {
+  const body=document.getElementById(`layerBody_${cid}`);
+  const arrow=document.getElementById(`layerArrow_${cid}`);
+  const isOpen=body.classList.contains('open');
+  body.classList.toggle('open',!isOpen);
+  arrow.classList.toggle('open',!isOpen);
+}
+
+async function removeLayer(cid) {
+  if(!(await UI.confirm('この層を削除しますか？',{okText:'削除',danger:true}))) return;
+  document.getElementById(`layerCard_${cid}`)?.remove();
+  currentLayers=currentLayers.filter(l=>l.cardId!==cid);
+}
+
+function collectLayer(cid) {
+  const hue=document.getElementById(`hue_${cid}`)?.value||'';
+  const val=document.getElementById(`val_${cid}`)?.value||'';
+  const chr=document.getElementById(`chr_${cid}`)?.value||'';
+  const colorName=getColor(hue,val,chr)||'';
+  const code=hue&&val&&chr?(hue==='N'?`N${val}/`:`${hue}${val}/${chr}`):'';
+  const konkyu={};
+  KONKYU_ITEMS.forEach(item=>{
+    const key=encItem(item);
+    konkyu[item]={
+      min:document.getElementById(`kmin_${cid}_${key}`)?.value||'',
+      max:document.getElementById(`kmax_${cid}_${key}`)?.value||'',
+      amt:document.getElementById(`kamt_${cid}_${key}`)?.value||''
+    };
+  });
+  const layerNumDisp=document.getElementById(`layerNumDisp_${cid}`);
+  return {
+    layerNum:layerNumDisp?parseInt(layerNumDisp.textContent):0,
+    hue,val,chr,colorName,colorCode:code,
+    nendo:getSelectedSym(`nendo_${cid}`),
+    shime:getSelectedSym(`shime_${cid}`),
+    biko:document.getElementById(`biko_${cid}`)?.value?.trim()||'',
+    otherText:document.getElementById(`ktext_${cid}`)?.value?.trim()||'',
+    konkyu
+  };
+}
+
+function collectForm() {
+  const cards=document.querySelectorAll('.layer-card');
+  const layers=[];
+  cards.forEach(card=>{
+    const cid=card.id.replace('layerCard_','');
+    layers.push(collectLayer(cid));
+  });
+  return {
+    id:Date.now(),
+    iko:document.getElementById('ikoNum').value,
+    section:document.getElementById('section').value,
+    metaBiko:document.getElementById('metaBiko').value.trim(),
+    layers
+  };
+}
+
+// ===== 自動保存 =====
+async function autoSave() {
+  try {
+    const genba = document.getElementById('genbaName')?.value?.trim() || '';
+    const page  = document.getElementById('pageNum')?.value || '';
+    const now   = new Date();
+    const timeStr = `${now.getHours().toString().padStart(2,'0')}:${now.getMinutes().toString().padStart(2,'0')}:${now.getSeconds().toString().padStart(2,'0')}`;
+    await Promise.all([
+      idbSet('edoRecords',      records),
+      idbSet('edoPhotos',       groupPhotos),
+      idbSet('edoAutoSaveTime', timeStr),
+      genba ? idbSet('edoGenbaName', genba) : Promise.resolve(),
+      page  ? idbSet('edoPageNum',  page)  : Promise.resolve(),
+    ]);
+    const el = document.getElementById('autoSaveStatus');
+    if (el) {
+      el.textContent = `✅ 自動保存：${timeStr}`;
+      el.style.color = '#7dff9e';
+      setTimeout(() => { el.style.color = '#ccc'; }, 2000);
+    }
+  } catch(e) {
+    const el = document.getElementById('autoSaveStatus');
+    if (el) { el.textContent = '⚠️ 自動保存失敗'; el.style.color = '#ffaa44'; }
+  }
+}
+
+function saveRecord() {
+  const rec=collectForm();
+  if(!rec.iko){alert('遺構を選択してください。');return;}
+  if(editIndex>=0){rec.id=records[editIndex].id;records[editIndex]=rec;editIndex=-1;}
+  else records.push(rec);
+  renderList();updateBadge();autoSave();switchTab('list');
+}
+
+function editRecord(idx) {
+  editIndex=idx;
+  const rec=records[idx];
+  clearLayers();
+  document.getElementById('ikoNum').value=rec.iko||'';
+  document.getElementById('section').value=rec.section||'';
+  document.getElementById('metaBiko').value=rec.metaBiko||'';
+  (rec.layers||[]).forEach(layer=>addLayer(layer));
+  switchTab('input');
+}
+
+async function deleteRecord(idx) {
+  if(!(await UI.confirm('この記録を削除しますか？',{okText:'削除',danger:true}))) return;
+  records.splice(idx,1);renderList();updateBadge();autoSave();
+}
+
+function clearLayers() {
+  document.getElementById('layerCards').innerHTML='';
+  currentLayers=[];layerCounter=0;
+}
+
+async function resetForm() {
+  if(!(await UI.confirm('入力内容をリセットしますか？',{okText:'リセット'}))) return;
+  editIndex=-1;
+  document.getElementById('ikoNum').value='';
+  document.getElementById('section').value='';
+  document.getElementById('metaBiko').value='';
+  clearLayers();
+}
+
+function renderList() {
+  const container=document.getElementById('recordList');
+  container.innerHTML='';
+  if(!records.length){container.innerHTML='<p style="color:#888;text-align:center;margin-top:20px">データがありません。</p>';return;}
+  records.forEach((rec,idx)=>{
+    const card=document.createElement('div');
+    card.className='list-card';
+    const isOpen=openListGroups.has(rec.id);
+    const title=`${rec.iko||'遺構未選択'}${rec.section?'−'+rec.section:''}${rec.metaBiko?'　'+rec.metaBiko:''}`;
+    const layerCount=(rec.layers||[]).length;
+    const cardHeader=document.createElement('div');
+    cardHeader.className='list-card-header';
+    cardHeader.innerHTML=`
+      <div style="cursor:pointer;flex:1" onclick="toggleListCard(${rec.id})">
+        <div class="list-card-title">📋 ${title}</div>
+        <div class="list-card-meta">${layerCount}層</div>
+      </div>
+      <div style="display:flex;gap:6px;align-items:center">
+        <button class="edit-btn" onclick="event.stopPropagation();editRecord(${idx})">編集</button>
+        <button class="del-btn" onclick="event.stopPropagation();deleteRecord(${idx})">削除</button>
+        <span style="color:#ccc" id="listArrow_${rec.id}">${isOpen?'▼':'▶'}</span>
+      </div>`;
+    const cardBody=document.createElement('div');
+    cardBody.className=`list-card-body ${isOpen?'open':''}`;
+    cardBody.id=`listBody_${rec.id}`;
+    const table=document.createElement('table');
+    table.className='obs-table';
+    table.innerHTML=`<thead><tr>
+      <th>層</th><th>色調名</th><th>色コード</th>
+      ${KONKYU_ITEMS.map(i=>`<th>${i.replace('・','/')}</th>`).join('')}
+      <th>その他遺物</th><th>粘性</th><th>締まり</th><th>備考</th>
+    </tr></thead>`;
+    const tbody=document.createElement('tbody');
+    (rec.layers||[]).forEach(layer=>{
+      const tr=document.createElement('tr');
+      const kCells=KONKYU_ITEMS.map(item=>{
+        const k=layer.konkyu?.[item]||{};
+        const parts=[];
+        if(k.min&&k.max&&k.min!==k.max) parts.push(`${k.min}〜${k.max}mm`);
+        else if(k.min) parts.push(`${k.min}mm`);
+        if(k.amt&&k.amt!=='-') parts.push(k.amt);
+        return `<td>${parts.join(' ')}</td>`;
+      }).join('');
+      tr.innerHTML=`<td>${layer.layerNum}</td>
+        <td>${layer.colorName||''}</td>
+        <td>${layer.colorCode||''}</td>
+        ${kCells}
+        <td>${layer.otherText||''}</td>
+        <td>${layer.nendo||''}</td>
+        <td>${layer.shime||''}</td>
+        <td>${layer.biko||''}</td>`;
+      tbody.appendChild(tr);
+    });
+    table.appendChild(tbody);
+    cardBody.appendChild(table);
+
+    // 断面朱書き（この遺構・セクションの断面）
+    if (window.AK && rec.iko) cardBody.appendChild(AK.listArea('edo:'+rec.iko, {iko:rec.iko, section:rec.section||''}));
+
+    card.appendChild(cardHeader);card.appendChild(cardBody);
+    container.appendChild(card);
+  });
+}
+
+// メモ写真機能は断面朱書きに一本化したため廃止。以前のメモ写真データは消さずに保持する（画面には出さない）。
+const groupPhotos = {};
+
+async function resetAutoSave() {
+  if(!(await UI.confirm('自動保存データをリセットしますか？\n現場名は残します。記録データと断面朱書きは削除されます。',{okText:'リセット',danger:true}))) return;
+  await Promise.all([
+    window.AK ? AK.clearAll(isEdoSection) : Promise.resolve(),
+    idbDelete('edoRecords'),
+    idbDelete('edoPhotos'),
+    idbDelete('edoAutoSaveTime'),
+    idbDelete('edoPageNum'),
+  ]);
+  const el=document.getElementById('autoSaveStatus');
+  if(el){el.textContent='自動保存：リセット済み';el.style.color='#ccc';}
+  alert('自動保存をリセットしました。（現場名は保持されています）');
+}
+
+function toggleListCard(id) {
+  const body=document.getElementById(`listBody_${id}`);
+  const arrow=document.getElementById(`listArrow_${id}`);
+  if(!body) return;
+  if(body.classList.contains('open')){body.classList.remove('open');if(arrow)arrow.textContent='▶';openListGroups.delete(id);}
+  else{body.classList.add('open');if(arrow)arrow.textContent='▼';openListGroups.add(id);}
+}
+
+function updateBadge() {
+  const n=records.length;
+  document.getElementById('countBadge').textContent=n;
+  document.getElementById('listCount').textContent=`${n}件`;
+}
+
+function switchTab(name) {
+  document.querySelectorAll('.tab').forEach((t,i)=>t.classList.toggle('active',['input','list'][i]===name));
+  document.querySelectorAll('.panel').forEach(p=>p.classList.toggle('active',p.id===`panel-${name}`));
+  if(name==='list') renderList();
+}
+
+async function openLedger() {
+  if(!records.length){alert('データがありません。');return;}
+  // 断面朱書きの合成画像（朱書き込み）を先に作る
+  const akImgs={};
+  if(window.AK) for(const rec of records){ for(const sct of AK.forUnit('edo:'+rec.iko).filter(x=>!rec.section||x.section===rec.section)) akImgs[sct.id]=await AK.compositeURL(sct,1600); }
+  const body=document.getElementById('ledgerBody');
+  body.innerHTML='';
+  records.forEach(rec=>{
+    const page=document.createElement('div');
+    page.className='ledger-page';
+    const title=`遺構 ${rec.iko||''}${rec.section?'−'+rec.section:''}${rec.metaBiko?'　'+rec.metaBiko:''}`;
+    page.innerHTML=`<div class="ledger-title">土層観察表（江戸）</div><div class="ledger-meta">${title}</div>`;
+
+    const table=document.createElement('table');
+    table.className='ledger-obs-table';
+    table.innerHTML=`<thead>
+      <tr>
+        <th rowspan="2">層位</th>
+        <th rowspan="2">主体土（色調）</th>
+        <th colspan="${KONKYU_ITEMS.length}">混入物（上段：粒径mm　下段：混入量）</th>
+        <th rowspan="2">その他遺物</th>
+        <th rowspan="2">粘性</th>
+        <th rowspan="2">締まり</th>
+        <th rowspan="2">備考</th>
+      </tr>
+      <tr>${KONKYU_ITEMS.map(i=>`<th>${i}</th>`).join('')}</tr>
+    </thead>`;
+    const tbody=document.createElement('tbody');
+    (rec.layers||[]).forEach(layer=>{
+      const tr1=document.createElement('tr');
+      const tr2=document.createElement('tr');
+      const colorStr=`${layer.colorName||''}${layer.colorCode?'\n('+layer.colorCode+')':''}`;
+      tr1.innerHTML=`
+        <td rowspan="2" style="font-weight:bold">${layer.layerNum}</td>
+        <td rowspan="2" style="text-align:left">${colorStr}</td>
+        ${KONKYU_ITEMS.map(item=>{const k=layer.konkyu?.[item]||{};const s=k.min&&k.max&&k.min!==k.max?`${k.min}〜${k.max}`:k.min||'';return `<td>${s}</td>`;}).join('')}
+        <td rowspan="2">${layer.otherText||''}</td>
+        <td rowspan="2">${layer.nendo||''}</td>
+        <td rowspan="2">${layer.shime||''}</td>
+        <td rowspan="2" style="text-align:left">${layer.biko||''}</td>`;
+      tr2.innerHTML=KONKYU_ITEMS.map(item=>{const k=layer.konkyu?.[item]||{};return `<td style="font-weight:bold">${k.amt&&k.amt!=='-'?k.amt:''}</td>`;}).join('');
+      tbody.appendChild(tr1);tbody.appendChild(tr2);
+    });
+    table.appendChild(tbody);
+    page.appendChild(table);
+    const note=document.createElement('div');
+    note.className='ledger-note';
+    note.innerHTML='<strong>【混入量】</strong> ●非常に多い（51%〜）　◎多量（21〜50%）　○含む（6〜20%）　▲少量（3〜5%）　△微量（1〜2%）　<strong>【粘性・締まり】</strong> ◎強い　○普通　△やや弱い　×なし';
+    page.appendChild(note);
+    const akSecs = window.AK ? AK.forUnit('edo:'+rec.iko).filter(x=>!rec.section||x.section===rec.section) : [];
+    if (akSecs.length) {
+      const t=document.createElement('div'); t.className='ledger-meta'; t.style.cssText='margin-top:12px;font-weight:bold;border-bottom:1px solid #ccc'; t.textContent='断面朱書き'; page.appendChild(t);
+      akSecs.forEach(sct=>{ const d=document.createElement('div'); d.style.cssText='break-inside:avoid;page-break-inside:avoid;margin:6px 0 10px';
+        d.innerHTML=`<img src="${akImgs[sct.id]||''}" style="max-width:100%;max-height:520px;display:block;border:1px solid #ccc" alt=""><div style="font-size:10px;color:#555;margin-top:2px">${sct.section}断面（${AK.sectionId(sct)}）　${sct.date||''}　${sct.recorder||''}</div>`; page.appendChild(d); });
+    }
+    body.appendChild(page);
+  });
+  document.getElementById('ledgerModal').classList.add('open');
+  BackNav.push(()=>closeLedger(true));
+}
+
+function closeLedger(fromBack){if(!fromBack)BackNav.done();document.getElementById('ledgerModal').classList.remove('open');}
+
+function exportCSV() {
+  if(!records.length){alert('データがありません。');return;}
+  const headers=['遺構','セクション','備考','層番','色調名','色コード',
+    ...KONKYU_ITEMS.map(i=>i+'_最小mm'),...KONKYU_ITEMS.map(i=>i+'_最大mm'),...KONKYU_ITEMS.map(i=>i+'_混入量'),
+    'その他遺物詳細','粘性','締まり','備考（層）'];
+  const rows=[];
+  records.forEach(rec=>{
+    (rec.layers||[]).forEach(layer=>{
+      rows.push([rec.iko,rec.section,rec.metaBiko,layer.layerNum,
+        layer.colorName,layer.colorCode,
+        ...KONKYU_ITEMS.map(i=>layer.konkyu?.[i]?.min||''),
+        ...KONKYU_ITEMS.map(i=>layer.konkyu?.[i]?.max||''),
+        ...KONKYU_ITEMS.map(i=>layer.konkyu?.[i]?.amt||''),
+        layer.otherText,layer.nendo,layer.shime,layer.biko
+      ].map(v=>`"${String(v??'').replace(/"/g,'""')}"`));
+    });
+  });
+  const csv=[headers.join(','),...rows.map(r=>r.join(','))].join('\n');
+  const blob=new Blob(['\uFEFF'+csv],{type:'text/csv;charset=utf-8'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download=`土層観察表_江戸_${new Date().toISOString().slice(0,10)}.csv`;
+  a.click();
+}
+
+// ===== 千代田区XLSフォーム貼付用CSV =====
+// XLS構造：1層=2行ペア
+//   上段行：A:層位 B:主体土(色調) C:ローム土粒径 D:焼土粒径 E:炭化物粒径 F:玉砂利粒径 G:礫石片粒径 H:砂粒径 I:粘土粒径 J:その他遺物粒径 K:粘性 L:締まり M:備考
+//   下段行：A:空  B:空           C:ローム土混入量 ...                                                                       K:空   L:空    M:空
+function exportFormCSV() {
+  if(!records.length){alert('データがありません。');return;}
+  // ヘッダーは貼付確認用（Excelには貼らない）
+  const headers=['【上段】層位','主体土(色調)','ローム土_粒径','焼土_粒径','炭化物_粒径','玉砂利_粒径','礫石片_粒径','砂_粒径','粘土_粒径','その他遺物_粒径','粘性','締まり','備考'];
+  const rows=[];
+  records.forEach(rec=>{
+    (rec.layers||[]).forEach(layer=>{
+      const colorStr=`${layer.colorName||''}${layer.colorCode?' ('+layer.colorCode+')':''}`;
+      // 混入物の粒径・混入量
+      const konkyu_size = KONKYU_ITEMS.map(item=>{
+        const k=layer.konkyu?.[item]||{};
+        if(!k.min&&!k.max) return '';
+        return k.min===k.max||!k.max ? (k.min||'') : `${k.min}〜${k.max}`;
+      });
+      const konkyu_amt = KONKYU_ITEMS.map(item=>{
+        const k=layer.konkyu?.[item]||{};
+        return k.amt&&k.amt!=='-'?k.amt:'';
+      });
+      // 上段行（粒径）
+      rows.push([
+        layer.layerNum,   // A: 層位
+        colorStr,         // B: 主体土（色調）
+        ...konkyu_size,   // C〜J: 各混入物の粒径
+        layer.nendo||'',  // K: 粘性
+        layer.shime||'',  // L: 締まり
+        layer.biko||'',   // M: 備考
+      ].map(v=>`"${String(v??'').replace(/"/g,'""')}"`));
+      // 下段行（混入量）
+      rows.push([
+        '',               // A: 空
+        '',               // B: 空
+        ...konkyu_amt,    // C〜J: 各混入物の混入量
+        '',               // K: 空
+        '',               // L: 空
+        '',               // M: 空
+      ].map(v=>`"${String(v??'').replace(/"/g,'""')}"`));
+    });
+  });
+  const csv=[headers.join(','),...rows.map(r=>r.join(','))].join('\n');
+  const blob=new Blob(['\uFEFF'+csv],{type:'text/csv;charset=utf-8'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download=`土層観察表_江戸_フォーム貼付用_${new Date().toISOString().slice(0,10)}.csv`;
+  a.click();
+}
+
+async function saveJSON() {
+  const genba = document.getElementById('genbaName')?.value?.trim() || '';
+  const page  = document.getElementById('pageNum')?.value || '';
+  const datePart = new Date().toISOString().slice(0,10);
+  const parts = ['土層観察表_江戸'];
+  if (genba) parts.push(genba);
+  if (page)  parts.push(`p${page}`);
+  parts.push(datePart);
+  const def = parts.join('_');
+  const name=await UI.prompt('保存ファイル名（.jsonは自動で付きます）',def);
+  if(name===null) return;
+  const sections = window.AK ? await AK.exportAll(isEdoSection) : [];
+  const payload={mode:'edo', records, photos:groupPhotos, sections, genbaName:genba, pageNum:page};
+  const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download=(name.trim()||def).replace(/\.json$/i,'')+'.json';
+  a.click();
+}
+function loadJSON(){document.getElementById('jsonFileInput').click();}
+function loadJSONFile(e){
+  const file=e.target.files[0];if(!file) return;
+  const r=new FileReader();
+  r.onload=async ev=>{
+    try{
+      const data=JSON.parse(ev.target.result);
+      const newRecords=Array.isArray(data)?data:(data.records||[]);
+      const newPhotos=Array.isArray(data)?{}:(data.photos||{});
+      if(!Array.isArray(newRecords)) throw new Error();
+      if(records.length&&!(await UI.confirm('現在のデータを、読み込むファイルの内容に置き換えますか？',{okText:'置き換える'}))) return;
+      records=newRecords;
+      Object.keys(groupPhotos).forEach(k=>delete groupPhotos[k]);
+      Object.assign(groupPhotos,newPhotos);
+      if(!Array.isArray(data)&&Array.isArray(data.sections)&&window.AK) await AK.importAll(data.sections,isEdoSection);
+      autoSave();
+      // 現場名・ページ数を復元
+      if (data.genbaName) {
+        const el = document.getElementById('genbaName');
+        if (el) el.value = data.genbaName;
+        idbSet('edoGenbaName', data.genbaName);
+      }
+      if (data.pageNum) {
+        const el = document.getElementById('pageNum');
+        if (el) el.value = data.pageNum;
+        idbSet('edoPageNum', data.pageNum);
+      }
+      renderList();updateBadge();renderEdoAk();
+      alert(`${records.length}件を読み込みました。`);
+    }catch{alert('JSONの読み込みに失敗しました。');}
+  };
+  r.readAsText(file);e.target.value='';
+}
+
+init().then(()=>{ if(typeof renderEdoAk==='function') renderEdoAk(); });
+['ikoNum','section'].forEach(id=>document.getElementById(id).addEventListener('change',()=>renderEdoAk()));
+
+// 江戸の朱書き：遺構（例 12S）＋セクション（例 A）＝1断面。断面IDは「12S_S_SA」
+const isEdoSection = s => String(s.unitKey||'').startsWith('edo:');
+function renderEdoAk(){
+  const el=document.getElementById('edoAkArea'); if(!el||!window.AK) return;
+  const iko=document.getElementById('ikoNum').value, sec=document.getElementById('section').value;
+  el.innerHTML='';
+  if(!iko){ el.innerHTML='<div style="font-size:12px;color:#777;padding:6px 2px">遺構とセクションを選ぶと、断面の写真を撮って朱書きできます。</div>'; return; }
+  el.appendChild(AK.listArea('edo:'+iko,{iko,section:sec}));
+}
+function edoLayerNote(L){
+  const p=[];
+  if(L.colorName) p.push(L.colorName+(L.colorCode?'（'+L.colorCode+'）':''));
+  else if(L.colorCode) p.push(L.colorCode);
+  if(L.nendo) p.push('粘性'+L.nendo);
+  if(L.shime) p.push('締まり'+L.shime);
+  if(L.biko) p.push(L.biko);
+  return p.join('　');
+}
+function switchToStd(){
+  try{ localStorage.setItem('dosoAppMode','std'); }catch(e){}
+  location.href='./';
+}
+</script>
+
+<!-- ===== 土色ピッカー モーダル ===== -->
+<div class="color-modal" id="huePicker">
+  <div class="color-modal-box">
+    <div class="color-modal-bar"><span class="cm-title">Hue を選択</span><button class="cm-close" onclick="closeColorModal('huePicker')">閉じる</button></div>
+    <div class="color-modal-body"><div class="hue-grid" id="hueGrid"></div></div>
+  </div>
+</div>
+<div class="color-modal" id="vcPicker">
+  <div class="color-modal-box">
+    <div class="color-modal-bar"><span class="cm-title">Value / Chroma を選択</span><button class="cm-close" onclick="closeColorModal('vcPicker')">閉じる</button></div>
+    <div class="color-modal-body">
+      <div class="vc-hue-line" id="vcHueLine"></div>
+      <div id="vcGridWrap"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════
+// 土色ピッカー（層ごと・Hueモーダル ＋ Value/Chroma格子モーダル）
+//   値は従来どおり各層の隠しselect #hue_/val_/chr_ に格納。
+//   collectLayer / addLayer / updateColor のロジックは変更なし。
+//   ※このマスタではN系キーは N{value}/0 形式のため、N選択時はchr='0'を格納。
+// ═══════════════════════════════════════════════════
+const MUNSELL_RE=/^([0-9.]*[A-Z]+)([0-9.]+)\/([0-9.]*)$/;
+const HUE_INDEX={};
+Object.entries(COLOR_MASTER).forEach(([code,name])=>{
+  const m=code.match(MUNSELL_RE); if(!m)return;
+  const h=m[1],v=m[2],c=m[3];
+  if(!HUE_INDEX[h])HUE_INDEX[h]={vals:new Set(),chromas:new Set(),cells:{}};
+  HUE_INDEX[h].vals.add(v);
+  if(c!==''&&c!=='0')HUE_INDEX[h].chromas.add(c);
+  HUE_INDEX[h].cells[v+'|'+c]=name;
+});
+const HUE_ORDER=HUES.filter(h=>h);
+let activeCid=null, vcChainAfterHue=false;
+
+// 実色ヘルパー
+// 土色帖のマット感に寄せる補正（色相・彩度対応）
+//   MUTE_K    : 茶・黄・灰系のマット補正の強さ（0=土壌標準そのまま / 0.3=帖寄り）
+//   RED_KEEP  : 赤系(R・YR系)はマットを弱める倍率（小さいほど赤を保持）
+//   RED_BOOST : 赤系の赤みを強める（1=なし / 1.1前後で強調）
+//   CHR_BRIGHT: 高彩度セルの明るさ持ち上げ（暗いセルほど強く効く／0=なし）
+const MUTE_K = 0.30;
+const RED_KEEP = 0.20;
+const RED_BOOST = 1.12;
+const CHR_BRIGHT = 0.30;
+const RED_HUES = new Set(['7.5R','10R','2.5YR','5YR','5R']);
+function _mute(hex,hue,chroma){
+  if(!hex)return hex;
+  const isRed=hue&&RED_HUES.has(hue);
+  const k=isRed?MUTE_K*RED_KEEP:MUTE_K;
+  let r=parseInt(hex.slice(1,3),16)/255,g=parseInt(hex.slice(3,5),16)/255,b=parseInt(hex.slice(5,7),16)/255;
+  const y=0.299*r+0.587*g+0.114*b;
+  if(isRed&&RED_BOOST!==1){r=y+(r-y)*RED_BOOST;g=y+(g-y)*RED_BOOST;b=y+(b-y)*RED_BOOST;}
+  const lift=0.03;
+  const bl=x=>Math.min(1,Math.max(0,(1-k)*x+k*y)*(1-lift)+lift);
+  r=bl(r);g=bl(g);b=bl(b);
+  const cf=parseFloat(chroma)||0;
+  if(cf>0&&CHR_BRIGHT>0){
+    const yy=0.299*r+0.587*g+0.114*b;
+    const s=1+CHR_BRIGHT*Math.min(1,cf/8)*(1-yy);   // 彩度×暗さ（色相は保持）
+    r=Math.min(1,r*s);g=Math.min(1,g*s);b=Math.min(1,b*s);
+  }
+  const hx=x=>Math.round(x*255).toString(16).padStart(2,'0');
+  return '#'+hx(r)+hx(g)+hx(b);
+}
+function _hexLum(hex){const r=parseInt(hex.slice(1,3),16),g=parseInt(hex.slice(3,5),16),b=parseInt(hex.slice(5,7),16);return (0.299*r+0.587*g+0.114*b)/255}
+function _txtOn(hex){return hex&&_hexLum(hex)>0.6?'#222':'#fff'}
+function _hexFor(h,v,c){return h==='N'?COLOR_HEX['N'+v+'/0']:COLOR_HEX[h+v+'/'+c]}
+function _repHueHex(h){
+  if(h==='N')return COLOR_HEX['N5/0']||'#888';
+  const idx=HUE_INDEX[h];if(!idx)return '#ccc';
+  let best='#ccc',score=-1;
+  idx.vals.forEach(v=>idx.chromas.forEach(c=>{const hex=COLOR_HEX[h+v+'/'+c];if(hex){const s=parseFloat(c)-Math.abs(parseFloat(v)-5)*0.4;if(s>score){score=s;best=hex}}}));
+  return best;
+}
+
+function _g(id){return document.getElementById(id)}
+function openColorModal(id){_g(id).classList.add('open');BackNav.push(()=>closeColorModal(id,true));}
+function closeColorModal(id,fromBack){if(!_g(id).classList.contains('open'))return;if(!fromBack)BackNav.done();_g(id).classList.remove('open')}
+function _setSel(id,val){const el=_g(id);if(!el)return;if(val!==''&&![...el.options].some(o=>o.value===val)){const o=document.createElement('option');o.value=val;o.textContent=val;el.appendChild(o)}el.value=val}
+
+function syncLayerColorButtons(cid){
+  const hb=_g(`hueBtn_${cid}`),vb=_g(`vcBtn_${cid}`);
+  if(!hb||!vb)return;
+  const h=_g(`hue_${cid}`)?.value||'',v=_g(`val_${cid}`)?.value||'',c=_g(`chr_${cid}`)?.value||'';
+  hb.textContent=h||'選択…';
+  let vc='選択…';
+  if(h==='N') vc=v?`${v}/`:'選択…';
+  else if(v&&c) vc=`${v}/${c}`;
+  else if(v||c) vc=`${v||'?'}/${c||'?'}`;
+  vb.textContent=vc;
+}
+
+function openHuePicker(cid){
+  activeCid=cid;
+  const cur=_g(`hue_${cid}`)?.value||'';
+  _g('hueGrid').innerHTML=HUE_ORDER.map(h=>{const rep=_mute(_repHueHex(h),h,6);const sel=h===cur?';outline:3px solid #e67e22;outline-offset:-3px':'';return `<button type="button" class="hue-cell${h===cur?' sel':''}" style="background:${rep};color:${_txtOn(rep)}${sel}" onclick="pickHue('${h}')">${h}</button>`}).join('');
+  openColorModal('huePicker');
+}
+function pickHue(h){
+  const cid=activeCid;
+  _setSel(`hue_${cid}`,h);
+  if(h==='N') _setSel(`chr_${cid}`,'0');
+  updateColor(cid);
+  closeColorModal('huePicker');
+  if(vcChainAfterHue){vcChainAfterHue=false;openVCPicker(cid)}
+}
+
+function openVCPicker(cid){
+  activeCid=cid;
+  const h=_g(`hue_${cid}`)?.value||'';
+  if(!h){vcChainAfterHue=true;openHuePicker(cid);return}
+  const idx=HUE_INDEX[h];
+  _g('vcHueLine').innerHTML=`Hue: <b>${h}</b> <button type="button" onclick="openHuePicker(${cid})">Hueを変更</button>`;
+  const curV=_g(`val_${cid}`)?.value||'',curC=_g(`chr_${cid}`)?.value||'';
+  const vals=[...(idx?idx.vals:[])].sort((a,b)=>parseFloat(b)-parseFloat(a));
+  const wrap=_g('vcGridWrap');
+  if(h==='N'){
+    wrap.innerHTML=`<table class="vc-grid"><thead><tr><th style="width:80px">Value</th><th>土色名</th></tr></thead><tbody>`+
+      vals.map(v=>{const name=idx.cells[v+'|0']||idx.cells[v+'|']||'';const sel=(v===curV)?' sel':'';const hex=_mute(_hexFor('N',v,'0'),'N')||'#fff';
+        return `<tr><td style="background:${hex}"><button type="button" class="vc-cell${sel}" style="color:${_txtOn(hex)}" onclick="pickVC('${v}','0')"><span class="vc-code" style="color:inherit">${v}/</span></button></td><td style="text-align:left;padding:4px 10px;font-size:12px;color:#456">${name}</td></tr>`}).join('')+
+      `</tbody></table>`;
+  }else{
+    const chromas=[...(idx?idx.chromas:[])].sort((a,b)=>parseFloat(a)-parseFloat(b));
+    const head=`<tr><th>V＼C</th>`+chromas.map(c=>`<th>${c}</th>`).join('')+`</tr>`;
+    const rows=vals.map(v=>{
+      const tds=chromas.map(c=>{
+        const name=idx.cells[v+'|'+c];
+        if(!name)return `<td class="vc-empty"></td>`;
+        const sel=(v===curV&&c===curC)?' sel':'';const hex=_mute(_hexFor(h,v,c),h,c)||'#eee';
+        return `<td style="background:${hex}"><button type="button" class="vc-cell${sel}" style="color:${_txtOn(hex)}" onclick="pickVC('${v}','${c}')"><span class="vc-code" style="color:inherit">${v}/${c}</span><span class="vc-name" style="color:inherit;opacity:.85">${name}</span></button></td>`;
+      }).join('');
+      return `<tr><th>${v}</th>${tds}</tr>`;
+    }).join('');
+    wrap.innerHTML=`<table class="vc-grid"><thead>${head}</thead><tbody>${rows}</tbody></table>`;
+  }
+  openColorModal('vcPicker');
+}
+function pickVC(v,c){const cid=activeCid;_setSel(`val_${cid}`,v);_setSel(`chr_${cid}`,c);updateColor(cid);closeColorModal('vcPicker')}
+
+['huePicker','vcPicker'].forEach(id=>{const m=_g(id);if(m)m.addEventListener('click',e=>{if(e.target===m)closeColorModal(id)})});
+</script>
+<script>
+window.AK_CONFIG = {
+  unitKey: u => 'edo:' + (u.iko || ''),
+  unitLabel: u => u.iko || '',
+  featureName: u => u.iko || '',
+  unitFields: u => ({ mode: 'edo', iko: u.iko || '' }),
+  unitReady: u => !!(u && u.iko),
+  sectionNames: () => Array.from({ length: 26 }, (_, i) => String.fromCharCode(65 + i)),
+  layersFor: sec => {
+    const out = new Map();
+    const add = L => { if (L.layerNum == null || L.layerNum === '') return; const no = String(L.layerNum); if (!out.has(no)) out.set(no, { no, note: edoLayerNote(L) }); };
+    records.filter(r => r.iko === sec.iko && (!sec.section || (r.section||'') === sec.section)).forEach(r => (r.layers || []).forEach(add));
+    // 入力中（まだ保存していない）の層も候補にする
+    if (document.getElementById('ikoNum').value === sec.iko && (!sec.section || document.getElementById('section').value === sec.section)) collectForm().layers.forEach(add);
+    return [...out.values()].sort((a, b) => (parseInt(a.no) || 0) - (parseInt(b.no) || 0));
+  },
+  currentUnit: () => ({ iko: document.getElementById('ikoNum').value, section: document.getElementById('section').value }),
+  onChange: () => { renderList(); renderEdoAk(); },
+  onLoad: () => { renderList(); renderEdoAk(); }
+};
+</script>
+<script src="akagaki.js"></script>
+</body>
+</html>
